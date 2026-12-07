@@ -1,0 +1,172 @@
+
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const images = [
+  {
+    title: "Golden Hour",
+    category: "Landscape",
+    image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85"
+  },
+  {
+    title: "Quiet Horizons",
+    category: "Nature",
+    image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1000&q=85"
+  },
+  {
+    title: "Mountain Stillness",
+    category: "Landscape",
+    image: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1000&q=85"
+  },
+  {
+    title: "Open Spaces",
+    category: "Nature",
+    image: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1000&q=85"
+  },
+  {
+    title: "Coastal Light",
+    category: "Travel",
+    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=85"
+  },
+  {
+    title: "Desert Forms",
+    category: "Fine Art",
+    image: "https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=1000&q=85"
+  }
+];
+---
+
+<BaseLayout
+  title="Gallery | STUDIO."
+  description="Explore the STUDIO. photography and fine art gallery."
+>
+  <section class="gallery-page">
+    <div class="gallery-intro">
+      <span class="eyebrow">Visual journal</span>
+      <h1>The Gallery</h1>
+      <p>
+        A growing collection of places, textures, light and moments
+        that inspire the STUDIO. collection.
+      </p>
+    </div>
+
+    <div class="gallery-grid">
+      {images.map((item) => (
+        <article class="gallery-item">
+          <div class="image-wrapper">
+            <img src={item.image} alt={item.title} loading="lazy" />
+          </div>
+
+          <div class="image-info">
+            <h2>{item.title}</h2>
+            <p>{item.category}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+
+    <section class="gallery-bottom">
+      <span class="eyebrow">Find something you love</span>
+      <h2>Bring a little art into your space.</h2>
+      <a class="button" href="/shop/">EXPLORE THE SHOP</a>
+    </section>
+  </section>
+</BaseLayout>
+
+<style>
+  .gallery-page {
+    padding: 75px 8%;
+  }
+
+  .gallery-intro {
+    margin-bottom: 50px;
+  }
+
+  .gallery-intro h1 {
+    margin: 15px 0;
+    font-size: clamp(45px, 6vw, 65px);
+  }
+
+  .gallery-intro p {
+    max-width: 550px;
+    color: #77736b;
+    line-height: 1.9;
+  }
+
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 40px 25px;
+  }
+
+  .gallery-item {
+    min-width: 0;
+  }
+
+  .image-wrapper {
+    overflow: hidden;
+  }
+
+  .gallery-item img {
+    width: 100%;
+    height: 340px;
+    object-fit: cover;
+    transition: transform 0.5s ease;
+  }
+
+  .gallery-item:hover img {
+    transform: scale(1.04);
+  }
+
+  .image-info h2 {
+    margin: 16px 0 5px;
+    font-size: 23px;
+  }
+
+  .image-info p {
+    margin: 0;
+    color: #77736b;
+    font-size: 12px;
+  }
+
+  .gallery-bottom {
+    margin-top: 100px;
+    padding: 75px 25px;
+    background: #eae8e0;
+    text-align: center;
+  }
+
+  .gallery-bottom h2 {
+    margin: 15px auto;
+    max-width: 600px;
+    font-size: clamp(30px, 4vw, 45px);
+  }
+
+  .gallery-bottom .button {
+    margin-top: 20px;
+  }
+
+  @media (max-width: 850px) {
+    .gallery-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (max-width: 550px) {
+    .gallery-page {
+      padding: 50px 6%;
+    }
+
+    .gallery-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .gallery-item img {
+      height: 320px;
+    }
+
+    .gallery-bottom {
+      margin-top: 60px;
+    }
+  }
+</style>

@@ -1,0 +1,467 @@
+
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout>
+  <main class="checkout-page">
+    <section class="checkout-heading">
+      <p class="eyebrow">STUDIO. / YOUR ORDER</p>
+      <h1>Complete your pre-order.</h1>
+      <p>Enter your delivery details and continue to secure payment.</p>
+    </section>
+
+    <div class="checkout-layout">
+      <section>
+        <form id="checkout-form">
+          <h2>Delivery details</h2>
+
+          <div class="form-grid">
+            <label>
+              Full name
+              <input name="name" required maxlength="100" autocomplete="name" />
+            </label>
+
+            <label>
+              Email address
+              <input name="email" type="email" required maxlength="254" autocomplete="email" />
+            </label>
+
+            <label>
+              Phone number
+              <input name="phone" type="tel" required maxlength="25" autocomplete="tel" />
+            </label>
+
+            <label>
+              Street address
+              <input name="address" required maxlength="200" autocomplete="street-address" />
+            </label>
+
+            <label>
+              Suburb
+              <input name="suburb" required maxlength="100" />
+            </label>
+
+            <label>
+              City
+              <input name="city" required maxlength="100" autocomplete="address-level2" />
+            </label>
+
+            <label>
+              Province
+              <select name="province" required>
+                <option value="">Select province</option>
+                <option>Eastern Cape</option>
+                <option>Free State</option>
+                <option>Gauteng</option>
+                <option>KwaZulu-Natal</option>
+                <option>Limpopo</option>
+                <option>Mpumalanga</option>
+                <option>North West</option>
+                <option>Northern Cape</option>
+                <option>Western Cape</option>
+              </select>
+            </label>
+
+            <label>
+              Postal code
+              <input name="postalCode" required maxlength="15" autocomplete="postal-code" />
+            </label>
+          </div>
+
+          <label class="notes-label">
+            Additional notes (optional)
+            <textarea name="notes" rows="4" maxlength="500"></textarea>
+          </label>
+
+          <div class="payment-notice">
+            <strong>Secure payment through PayFast</strong>
+            You will be redirected to PayFast to complete your payment.
+            This website does not collect or store your card details.
+          </div>
+
+          <p id="checkout-error" role="alert"></p>
+
+          <button id="submit-order" type="submit">
+            Continue to payment
+          </button>
+        </form>
+      </section>
+
+      <aside class="order-summary">
+        <h2>Your order</h2>
+        <div id="order-items">Loading your cart...</div>
+
+        <div class="summary-total">
+          <span>Total</span>
+          <strong id="order-total">R0.00</strong>
+        </div>
+
+        <a href="/cart/">Return to cart</a>
+      </aside>
+    </div>
+  </main>
+</BaseLayout>
+
+<script>
+  const CART_KEY = "studio-cart";
+  const PENDING_KEY = "studio-pending-order";
+
+  const products = {
+    "print-collection-01": { name: "Golden Hour", price: 350 },
+    "print-collection-02": { name: "Quiet Horizons", price: 450 },
+    "print-collection-03": { name: "Natural Forms", price: 550 },
+    "print-collection-04": { name: "Coastal Calm", price: 650 },
+  };
+
+  const surcharges = { A4: 0, A3: 150, A2: 300 };
+
+  const form = document.querySelector("#checkout-form");
+  const itemsContainer = document.querySelector("#order-items");
+  const totalElement = document.querySelector("#order-total");
+  const errorElement = document.querySelector("#checkout-error");
+  const submitButton = document.querySelector("#submit-order");
+
+  let cart = [];
+
+  function money(value) {
+    return new Intl.NumberFormat("en-ZA", {
+      style: "currency",
+      currency: "ZAR",
+    }).format(value);
+  }
+
+  function getCart() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function calculateCart() {
+    return cart.map((item) => {
+      const product = products[item.slug];
+      const quantity = Number(item.quantity);
+
+      if (
+        !product ||
+        surcharges[item.size] === undefined ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > 20
+      ) {
+        throw new Error("Your cart contains an invalid item. Please review it.");
+      }
+
+      const unitPrice = product.price + surcharges[item.size];
+
+      return {
+        slug: item.slug,
+        name: product.name,
+        size: item.size,
+        quantity,
+        unitPrice,
+        lineTotal: unitPrice * quantity,
+      };
+    });
+  }
+
+  function renderCart() {
+    cart = getCart();
+    itemsContainer.replaceChildren();
+
+    if (cart.length === 0 && !sessionStorage.getItem(PENDING_KEY)) {
+      itemsContainer.textContent = "Your cart is empty.";
+      totalElement.textContent = money(0);
+      submitButton.disabled = true;
+      return;
+    }
+
+    try {
+      const items = calculateCart();
+      let total = 0;
+
+      items.forEach((item) => {
+        total += item.lineTotal;
+
+        const row = document.createElement("div");
+        row.className = "summary-item";
+
+        const details = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = item.name;
+
+        const description = document.createElement("p");
+        description.textContent = `${item.size} · Quantity ${item.quantity}`;
+
+        const price = document.createElement("span");
+        price.textContent = money(item.lineTotal);
+
+        details.append(name, description);
+        row.append(details, price);
+        itemsContainer.append(row);
+      });
+
+      if (items.length === 0) {
+        itemsContainer.textContent =
+          "You have an order awaiting payment. Continue below to retry payment.";
+      }
+
+      totalElement.textContent = money(total);
+    } catch (error) {
+      itemsContainer.textContent = error.message;
+      submitButton.disabled = true;
+    }
+  }
+
+  async function startPayment(reference) {
+    const response = await fetch("/api/payments/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference }),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Could not start payment.");
+    }
+
+    const paymentForm = document.createElement("form");
+    paymentForm.method = "POST";
+    paymentForm.action = result.action;
+
+    for (const [name, value] of Object.entries(result.fields)) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = String(value);
+      paymentForm.append(input);
+    }
+
+    document.body.append(paymentForm);
+    paymentForm.submit();
+  }
+
+  renderCart();
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    errorElement.textContent = "";
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Preparing payment...";
+
+    try {
+      let reference = sessionStorage.getItem(PENDING_KEY);
+
+      // If an order was already created but payment setup failed,
+      // reuse that order rather than creating another one.
+      if (!reference) {
+        if (cart.length === 0) {
+          throw new Error("Your cart is empty.");
+        }
+
+        const formData = new FormData(form);
+
+        const customer = {
+          name: formData.get("name"),
+          email: formData.get("email"),
+          phone: formData.get("phone"),
+          address: formData.get("address"),
+          suburb: formData.get("suburb"),
+          city: formData.get("city"),
+          province: formData.get("province"),
+          postalCode: formData.get("postalCode"),
+          notes: formData.get("notes"),
+        };
+
+        const items = cart.map((item) => ({
+          slug: item.slug,
+          size: item.size,
+          quantity: Number(item.quantity),
+        }));
+
+        const orderResponse = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ customer, items }),
+        });
+
+        const orderResult = await orderResponse.json();
+
+        if (!orderResponse.ok || !orderResult.success) {
+          throw new Error(orderResult.error || "Could not create your order.");
+        }
+
+        reference = orderResult.order.reference;
+        sessionStorage.setItem(PENDING_KEY, reference);
+        localStorage.removeItem(CART_KEY);
+      }
+
+      await startPayment(reference);
+
+    } catch (error) {
+      errorElement.textContent =
+        error.message || "Something went wrong. Please try again.";
+
+      submitButton.disabled = false;
+      submitButton.textContent = "Continue to payment";
+    }
+  });
+</script>
+
+<style>
+  .checkout-page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 90px 6% 110px;
+  }
+
+  .checkout-heading {
+    max-width: 700px;
+    margin-bottom: 55px;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #888;
+  }
+
+  .checkout-heading h1 {
+    font-family: "Playfair Display", serif;
+    font-size: clamp(38px, 6vw, 64px);
+    font-weight: 400;
+    margin: 15px 0;
+  }
+
+  .checkout-heading > p:last-child {
+    color: #777;
+    line-height: 1.8;
+  }
+
+  .checkout-layout {
+    display: grid;
+    grid-template-columns: 1.5fr .8fr;
+    gap: 65px;
+    align-items: start;
+  }
+
+  .checkout-page h2 {
+    font-family: "Playfair Display", serif;
+    font-size: 26px;
+    font-weight: 400;
+    margin: 0 0 28px;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+  }
+
+  .checkout-page label {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 13px;
+    color: #555;
+  }
+
+  .checkout-page input,
+  .checkout-page select,
+  .checkout-page textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 14px;
+    border: 1px solid #dedbd5;
+    background: transparent;
+    color: #292824;
+    font: inherit;
+    border-radius: 0;
+  }
+
+  .notes-label {
+    margin-top: 24px;
+  }
+
+  .payment-notice {
+    margin: 28px 0;
+    padding: 18px;
+    background: #f1eee8;
+    color: #625c52;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .payment-notice strong {
+    display: block;
+    margin-bottom: 5px;
+    color: #292824;
+  }
+
+  .checkout-page button {
+    width: 100%;
+    padding: 17px;
+    border: 0;
+    background: #292824;
+    color: white;
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .checkout-page button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+  }
+
+  #checkout-error {
+    color: #a32929;
+    font-size: 13px;
+  }
+
+  .order-summary {
+    padding: 28px;
+    background: #f5f3ef;
+  }
+
+  .summary-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 18px 0;
+    border-bottom: 1px solid #dedbd5;
+    font-size: 13px;
+  }
+
+  .summary-item p {
+    color: #888;
+    margin: 7px 0 0;
+  }
+
+  .summary-total {
+    display: flex;
+    justify-content: space-between;
+    padding: 25px 0;
+  }
+
+  .order-summary > a {
+    color: #555;
+    font-size: 13px;
+  }
+
+  @media (max-width: 750px) {
+    .checkout-page {
+      padding: 55px 6% 80px;
+    }
+
+    .checkout-layout,
+    .form-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

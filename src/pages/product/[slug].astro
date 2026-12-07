@@ -1,0 +1,386 @@
+
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+export function getStaticPaths() {
+  const products = [
+    {
+      slug: "print-collection-01",
+      name: "Golden Hour",
+      category: "Fine Art Photography",
+      price: 350,
+      image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1600&q=90",
+      description: "A warm landscape photograph capturing the quiet beauty of the last light of the day.",
+      story: "Golden Hour explores the relationship between light, atmosphere and the natural landscape. The photograph captures a peaceful moment as the day gradually gives way to evening."
+    },
+    {
+      slug: "print-collection-02",
+      name: "Quiet Horizons",
+      category: "Landscape Photography",
+      price: 450,
+      image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1600&q=90",
+      description: "An open landscape that brings a feeling of space, calm and perspective.",
+      story: "Quiet Horizons celebrates the beauty of open spaces. Its composition invites the viewer to pause, appreciate the surrounding environment and find stillness in the landscape."
+    },
+    {
+      slug: "print-collection-03",
+      name: "Natural Forms",
+      category: "Fine Art Photography",
+      price: 550,
+      image: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1600&q=90",
+      description: "A study of nature, texture and the understated beauty of the natural world.",
+      story: "Natural Forms is inspired by the textures, patterns and visual details found in nature. It presents the natural environment as a source of simplicity and artistic expression."
+    },
+    {
+      slug: "print-collection-04",
+      name: "Coastal Calm",
+      category: "Travel Photography",
+      price: 650,
+      image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=90",
+      description: "A coastal scene inspired by the movement, colour and openness of the ocean.",
+      story: "Coastal Calm captures the openness of the coastline and the quiet atmosphere of the sea. Its composition brings together natural colour, space and movement."
+    }
+  ];
+
+  return products.map((product) => ({
+    params: { slug: product.slug },
+    props: { product }
+  }));
+}
+
+const { product } = Astro.props;
+---
+
+<BaseLayout title={`${product.name} | STUDIO.`} description={product.description}>
+  <main class="artwork-page">
+    <div class="breadcrumb">
+      <a href="/">Home</a>
+      <span>/</span>
+      <a href="/gallery/">Gallery</a>
+      <span>/</span>
+      <span>{product.name}</span>
+    </div>
+
+    <section class="artwork">
+      <div class="artwork-image">
+        <img src={product.image} alt={product.name} />
+      </div>
+
+      <div class="artwork-information">
+        <p class="eyebrow">STUDIO. PHOTOGRAPHIC COLLECTION</p>
+
+        <h1>{product.name}</h1>
+
+        <p class="category">{product.category}</p>
+
+        <div class="description">
+          <p>{product.description}</p>
+          <p>{product.story}</p>
+        </div>
+
+        <div class="purchase">
+          <p class="purchase-heading">COLLECT THIS PHOTOGRAPH</p>
+
+          <div class="price-container">
+            <span>Print price</span>
+            <strong id="price">R{product.price.toFixed(2)}</strong>
+          </div>
+
+          <div class="field">
+            <label for="size">Select print size</label>
+            <select id="size">
+              <option value="A4" data-extra="0">A4 — Standard</option>
+              <option value="A3" data-extra="150">A3 — Medium (+R150)</option>
+              <option value="A2" data-extra="300">A2 — Large (+R300)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="quantity">Quantity</label>
+            <input id="quantity" type="number" min="1" max="20" value="1" />
+          </div>
+
+          <button class="add-button" id="add-to-cart">
+            ADD TO CART
+          </button>
+
+          <p class="message" id="message" role="status"></p>
+
+          <div class="purchase-note">
+            <p>Carefully selected photographic artwork.</p>
+            <p>All prices are demonstration values.</p>
+            <p>No real payment or delivery is currently available.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="artwork-footer">
+      <p class="eyebrow">DISCOVER MORE</p>
+      <h2>Continue exploring.</h2>
+      <a href="/gallery/" class="back-link">RETURN TO THE GALLERY →</a>
+    </section>
+  </main>
+</BaseLayout>
+
+<script define:vars={{ product }}>
+  const sizeSelect = document.querySelector("#size");
+  const priceElement = document.querySelector("#price");
+  const quantityInput = document.querySelector("#quantity");
+  const message = document.querySelector("#message");
+
+  function selectedPrice() {
+    const extra = Number(sizeSelect.selectedOptions[0].dataset.extra);
+    return Number(product.price) + extra;
+  }
+
+  function updatePrice() {
+    priceElement.textContent = "R" + selectedPrice().toFixed(2);
+  }
+
+  sizeSelect.addEventListener("change", updatePrice);
+
+  document.querySelector("#add-to-cart").addEventListener("click", () => {
+    const quantity = Math.floor(Number(quantityInput.value));
+
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+      message.textContent = "Please enter a quantity between 1 and 20.";
+      return;
+    }
+
+    let cart = [];
+
+    try {
+      const stored = JSON.parse(localStorage.getItem("studio-cart") || "[]");
+      if (Array.isArray(stored)) cart = stored;
+    } catch {
+      cart = [];
+    }
+
+    const size = sizeSelect.value;
+    const existing = cart.find(
+      item => item.slug === product.slug && item.size === size
+    );
+
+    if (existing) {
+      existing.quantity = Number(existing.quantity) + quantity;
+      existing.price = selectedPrice();
+    } else {
+      cart.push({
+        slug: product.slug,
+        name: product.name,
+        image: product.image,
+        size,
+        price: selectedPrice(),
+        quantity
+      });
+    }
+
+    localStorage.setItem("studio-cart", JSON.stringify(cart));
+
+    message.textContent = "Added to your cart successfully.";
+  });
+
+  updatePrice();
+</script>
+
+<style>
+  .artwork-page {
+    max-width: 1600px;
+    margin: auto;
+    padding: 35px 7% 0;
+  }
+
+  .breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 40px;
+    color: #77736b;
+    font-size: 12px;
+  }
+
+  .breadcrumb a:hover {
+    color: #24231f;
+  }
+
+  .artwork {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    align-items: start;
+    gap: 75px;
+  }
+
+  .artwork-image {
+    background: #eae7df;
+    overflow: hidden;
+  }
+
+  .artwork-image img {
+    width: 100%;
+    height: 700px;
+    object-fit: cover;
+  }
+
+  .artwork-information {
+    padding-top: 35px;
+  }
+
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: #77736b;
+  }
+
+  h1 {
+    font-family: "Playfair Display", serif;
+    font-size: clamp(42px, 5vw, 65px);
+    font-weight: 400;
+    line-height: 1.1;
+    margin: 22px 0 15px;
+  }
+
+  .category {
+    color: #77736b;
+    font-size: 13px;
+  }
+
+  .description {
+    margin: 35px 0;
+    color: #68665f;
+    font-size: 14px;
+    line-height: 1.9;
+  }
+
+  .purchase {
+    border-top: 1px solid #e7e4dc;
+    padding-top: 25px;
+  }
+
+  .purchase-heading {
+    font-size: 10px;
+    letter-spacing: 2px;
+    margin-bottom: 25px;
+  }
+
+  .price-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    font-size: 13px;
+  }
+
+  .price-container strong {
+    font-size: 22px;
+    font-weight: 500;
+  }
+
+  .field {
+    margin: 20px 0;
+  }
+
+  .field label {
+    display: block;
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+
+  .field select,
+  .field input {
+    width: 100%;
+    padding: 14px;
+    background: transparent;
+    border: 1px solid #d8d4ca;
+    color: #24231f;
+    font: inherit;
+  }
+
+  .add-button {
+    width: 100%;
+    padding: 18px;
+    background: #25241f;
+    color: white;
+    border: 1px solid #25241f;
+    cursor: pointer;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    transition: 0.3s ease;
+  }
+
+  .add-button:hover {
+    background: transparent;
+    color: #25241f;
+  }
+
+  .message {
+    min-height: 20px;
+    color: #68665f;
+    font-size: 12px;
+  }
+
+  .purchase-note {
+    border-top: 1px solid #e7e4dc;
+    margin-top: 25px;
+    padding-top: 15px;
+    color: #77736b;
+    font-size: 11px;
+    line-height: 1.6;
+  }
+
+  .artwork-footer {
+    text-align: center;
+    padding: 110px 20px;
+    margin-top: 90px;
+    border-top: 1px solid #e7e4dc;
+  }
+
+  .artwork-footer h2 {
+    font-family: "Playfair Display", serif;
+    font-size: 38px;
+    font-weight: 400;
+    margin: 15px 0 25px;
+  }
+
+  .back-link {
+    display: inline-block;
+    padding-bottom: 7px;
+    border-bottom: 1px solid #24231f;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+
+  @media (max-width: 900px) {
+    .artwork {
+      grid-template-columns: 1fr;
+      gap: 35px;
+    }
+
+    .artwork-image img {
+      height: 550px;
+    }
+
+    .artwork-information {
+      padding-top: 0;
+    }
+  }
+
+  @media (max-width: 550px) {
+    .artwork-page {
+      padding: 25px 6% 0;
+    }
+
+    .breadcrumb {
+      margin-bottom: 25px;
+    }
+
+    .artwork-image img {
+      height: 400px;
+    }
+
+    .artwork-footer {
+      padding: 75px 15px;
+      margin-top: 60px;
+    }
+  }
+</style>

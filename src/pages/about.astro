@@ -1,0 +1,353 @@
+
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const pageTitle = "About | STUDIO.";
+---
+
+<BaseLayout
+  title={pageTitle}
+  description="Discover the story, creative philosophy and photography process behind STUDIO."
+>
+  <section class="about-hero">
+    <p class="eyebrow">THE STORY BEHIND STUDIO.</p>
+    <h1>Made for meaningful spaces.</h1>
+    <p class="intro">
+      Photography is more than capturing an image. It is about noticing
+      the little things, appreciating the world around us and preserving
+      moments worth remembering.
+    </p>
+  </section>
+
+  <section class="story-section">
+    <div class="story-image">
+      <img
+        src="https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=1200&q=85"
+        alt="A thoughtfully styled interior space"
+      />
+    </div>
+
+    <div class="story-content">
+      <p class="eyebrow">OUR STORY</p>
+      <h2>Art that brings a space to life.</h2>
+      <p>
+        STUDIO. is a creative space built around the beauty of photography,
+        art and thoughtful design.
+      </p>
+      <p>
+        We believe that the right photograph can change the feeling of a
+        room. It can bring back a memory, create a sense of calm or offer
+        a new perspective.
+      </p>
+      <p>
+        Our collections celebrate natural landscapes, quiet details and
+        the everyday beauty that is sometimes easy to overlook.
+      </p>
+    </div>
+  </section>
+
+  <section class="philosophy-section">
+    <p class="eyebrow">OUR PHILOSOPHY</p>
+    <h2>Look closer. Feel more.</h2>
+    <p>
+      We believe meaningful art does not need to be complicated.
+      Sometimes the most beautiful moments are the simplest ones:
+      light falling across a landscape, the movement of water or the
+      texture of the natural world.
+    </p>
+  </section>
+
+  <section class="process-section">
+    <div class="process-heading">
+      <p class="eyebrow">BEHIND THE SCENES</p>
+      <h2>From a moment to a photograph.</h2>
+      <p>
+        Every photograph begins with curiosity. The creative process
+        is about observing, experimenting and finding a way to share
+        a particular feeling through an image.
+      </p>
+    </div>
+
+    <div class="process-grid">
+      <article class="process-card">
+        <img
+          src="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85"
+          alt="Warm sunlight across a natural landscape"
+          loading="lazy"
+        />
+        <p class="step-number">01 — INSPIRATION</p>
+        <h3>Finding the moment</h3>
+        <p>
+          It starts with noticing something worth capturing:
+          beautiful light, interesting textures or a quiet scene.
+        </p>
+      </article>
+
+      <article class="process-card">
+        <img
+          src="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1000&q=85"
+          alt="Photography camera ready for a shoot"
+          loading="lazy"
+        />
+        <p class="step-number">02 — PHOTOGRAPHY</p>
+        <h3>Capturing the image</h3>
+        <p>
+          Composition, perspective and light come together to
+          preserve the atmosphere of a scene.
+        </p>
+      </article>
+
+      <article class="process-card">
+        <img
+          src="https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1000&q=85"
+          alt="Creative workspace with photographs and notes"
+          loading="lazy"
+        />
+        <p class="step-number">03 — REFINEMENT</p>
+        <h3>Preparing the final work</h3>
+        <p>
+          Each image is thoughtfully considered so that its
+          composition, tone and overall presentation work together.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <section class="inspiration-section">
+    <div class="inspiration-image">
+      <img
+        src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1400&q=85"
+        alt="Open natural landscape"
+        loading="lazy"
+      />
+    </div>
+
+    <div class="inspiration-content">
+      <p class="eyebrow">WHAT INSPIRES US</p>
+      <h2>Beauty in the ordinary.</h2>
+      <p>
+        From wide-open landscapes to the smallest natural details,
+        inspiration can be found everywhere. We are drawn to images
+        that feel peaceful, honest and timeless.
+      </p>
+    </div>
+  </section>
+
+  <section class="about-cta">
+    <p class="eyebrow">EXPLORE THE COLLECTION</p>
+    <h2>Find something that speaks to you.</h2>
+    <p>
+      Discover photographs selected to bring character and meaning
+      to your space.
+    </p>
+    <a href="/shop/" class="button">EXPLORE THE SHOP</a>
+  </section>
+</BaseLayout>
+
+<style>
+  .about-hero {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 110px 24px 90px;
+    text-align: center;
+  }
+
+  .eyebrow,
+  .step-number {
+    font-size: 11px;
+    letter-spacing: 2px;
+    font-weight: 500;
+    color: #888278;
+  }
+
+  .about-hero h1 {
+    margin: 22px 0;
+    font-family: "Playfair Display", serif;
+    font-size: clamp(42px, 7vw, 76px);
+    font-weight: 400;
+    line-height: 1.1;
+  }
+
+  .intro {
+    max-width: 620px;
+    margin: 0 auto;
+    color: #77736b;
+    font-size: 16px;
+    line-height: 1.9;
+  }
+
+  .story-section,
+  .inspiration-section {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 50px 30px 110px;
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 85px;
+    align-items: center;
+  }
+
+  .story-image img,
+  .inspiration-image img {
+    display: block;
+    width: 100%;
+    height: 570px;
+    object-fit: cover;
+  }
+
+  .story-content h2,
+  .inspiration-content h2,
+  .process-heading h2,
+  .philosophy-section h2,
+  .about-cta h2 {
+    font-family: "Playfair Display", serif;
+    font-weight: 400;
+    font-size: clamp(32px, 4vw, 48px);
+    line-height: 1.2;
+    margin: 18px 0 25px;
+  }
+
+  .story-content > p:not(.eyebrow),
+  .inspiration-content > p:not(.eyebrow) {
+    color: #77736b;
+    font-size: 14px;
+    line-height: 2;
+    margin-bottom: 18px;
+  }
+
+  .philosophy-section {
+    background: #efeee9;
+    padding: 100px 25px;
+    text-align: center;
+  }
+
+  .philosophy-section > p:last-child {
+    max-width: 650px;
+    margin: 0 auto;
+    color: #77736b;
+    font-size: 14px;
+    line-height: 2;
+  }
+
+  .process-section {
+    max-width: 1250px;
+    margin: 0 auto;
+    padding: 110px 30px;
+  }
+
+  .process-heading {
+    max-width: 650px;
+    margin: 0 auto 55px;
+    text-align: center;
+  }
+
+  .process-heading > p:last-child {
+    color: #77736b;
+    font-size: 14px;
+    line-height: 2;
+  }
+
+  .process-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 28px;
+  }
+
+  .process-card img {
+    display: block;
+    width: 100%;
+    height: 300px;
+    object-fit: cover;
+    margin-bottom: 25px;
+  }
+
+  .process-card h3 {
+    font-family: "Playfair Display", serif;
+    font-size: 25px;
+    font-weight: 400;
+    margin: 12px 0;
+  }
+
+  .process-card > p:last-child {
+    color: #77736b;
+    font-size: 13px;
+    line-height: 1.9;
+  }
+
+  .step-number {
+    font-size: 10px;
+  }
+
+  .inspiration-section {
+    grid-template-columns: 1fr 0.8fr;
+    padding-top: 30px;
+  }
+
+  .inspiration-image img {
+    height: 450px;
+  }
+
+  .about-cta {
+    background: #efeee9;
+    padding: 100px 25px;
+    text-align: center;
+  }
+
+  .about-cta > p:not(.eyebrow) {
+    color: #77736b;
+    font-size: 14px;
+    line-height: 1.9;
+    margin-bottom: 30px;
+  }
+
+  .about-cta .button {
+    display: inline-block;
+    padding: 16px 28px;
+    background: #25241f;
+    color: white;
+    text-decoration: none;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    transition: background 0.2s ease;
+  }
+
+  .about-cta .button:hover {
+    background: #555149;
+  }
+
+  @media (max-width: 750px) {
+    .about-hero {
+      padding: 75px 22px;
+    }
+
+    .story-section,
+    .inspiration-section {
+      grid-template-columns: 1fr;
+      gap: 35px;
+      padding: 35px 22px 75px;
+    }
+
+    .story-image img,
+    .inspiration-image img {
+      height: 380px;
+    }
+
+    .process-section {
+      padding: 75px 22px;
+    }
+
+    .process-grid {
+      grid-template-columns: 1fr;
+      gap: 45px;
+    }
+
+    .process-card img {
+      height: 320px;
+    }
+
+    .philosophy-section,
+    .about-cta {
+      padding: 75px 22px;
+    }
+  }
+</style>

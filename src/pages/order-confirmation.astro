@@ -1,0 +1,242 @@
+
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout>
+  <main class="confirmation-page">
+    <section class="confirmation-card">
+      <p class="eyebrow">STUDIO. / ORDER DETAILS</p>
+
+      <div class="confirmation-symbol">✓</div>
+
+      <h1 id="confirmation-heading">Checking your order.</h1>
+
+      <p id="confirmation-intro" class="intro">
+        Please wait while we retrieve your payment status.
+      </p>
+
+      <div id="confirmation-content"></div>
+
+      <div id="status-note" class="status-note">
+        Your payment is being checked against our order database.
+      </div>
+
+      <button id="retry-payment" hidden>
+        Try payment again
+      </button>
+
+      <a class="continue-link" href="/shop/">Continue shopping</a>
+    </section>
+  </main>
+</BaseLayout>
+
+<script>
+  const heading = document.querySelector("#confirmation-heading");
+  const intro = document.querySelector("#confirmation-intro");
+  const content = document.querySelector("#confirmation-content");
+  const note = document.querySelector("#status-note");
+  const retryButton = document.querySelector("#retry-payment");
+
+  const reference = new URLSearchParams(location.search).get("reference");
+  const cancelled = new URLSearchParams(location.search).get("payment") === "cancelled";
+
+  function money(amount) {
+    return new Intl.NumberFormat("en-ZA", {
+      style: "currency",
+      currency: "ZAR",
+    }).format(amount);
+  }
+
+  function showError(message) {
+    heading.textContent = "We couldn't retrieve your order.";
+    intro.textContent = message;
+    note.textContent = "Please contact the website owner if this continues.";
+  }
+
+  async function retryPayment() {
+    retryButton.disabled = true;
+    retryButton.textContent = "Preparing payment...";
+
+    try {
+      const response = await fetch("/api/payments/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Could not start payment.");
+      }
+
+      const paymentForm = document.createElement("form");
+      paymentForm.method = "POST";
+      paymentForm.action = result.action;
+
+      for (const [name, value] of Object.entries(result.fields)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = String(value);
+        paymentForm.append(input);
+      }
+
+      document.body.append(paymentForm);
+      paymentForm.submit();
+
+    } catch (error) {
+      note.textContent = error.message;
+      retryButton.disabled = false;
+      retryButton.textContent = "Try payment again";
+    }
+  }
+
+  async function loadOrder() {
+    if (!reference) {
+      showError("No order reference was supplied.");
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `/api/orders/${encodeURIComponent(reference)}`,
+        { cache: "no-store" }
+      );
+
+      const order = await response.json();
+
+      if (!response.ok) {
+        throw new Error(order.error || "Order not found.");
+      }
+
+      const referenceElement = document.createElement("p");
+      referenceElement.className = "reference";
+      referenceElement.textContent = `Order reference: ${order.reference}`;
+
+      const totalElement = document.createElement("p");
+      totalElement.className = "total";
+      totalElement.textContent = `Order total: ${money(order.total)}`;
+
+      content.replaceChildren(referenceElement, totalElement);
+
+      if (order.paymentStatus === "paid") {
+        heading.textContent = "Your payment is confirmed.";
+        intro.textContent = "Thank you. Your pre-order has been successfully paid.";
+        note.textContent =
+          "Your order is now recorded as a pre-order and is awaiting print preparation.";
+        retryButton.hidden = true;
+        sessionStorage.removeItem("studio-pending-order");
+        return;
+      }
+
+      if (order.paymentStatus === "pending") {
+        heading.textContent = cancelled
+          ? "Payment was not completed."
+          : "Your order is awaiting payment.";
+
+        intro.textContent =
+          "Your order has been saved, but we have not yet verified payment.";
+
+        note.textContent =
+          "You can retry payment below. Your order will only be confirmed after PayFast verifies it.";
+
+        retryButton.hidden = false;
+        return;
+      }
+
+      heading.textContent = "Payment needs attention.";
+      intro.textContent = "Please contact the website owner about this order.";
+      note.textContent = `Payment status: ${order.paymentStatus}`;
+      retryButton.hidden = true;
+
+    } catch (error) {
+      showError(error.message);
+    }
+  }
+
+  retryButton.addEventListener("click", retryPayment);
+
+  loadOrder();
+</script>
+
+<style>
+  .confirmation-page {
+    min-height: 65vh;
+    padding: 90px 6%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .confirmation-card {
+    width: 100%;
+    max-width: 680px;
+    text-align: center;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #888;
+  }
+
+  .confirmation-symbol {
+    width: 58px;
+    height: 58px;
+    margin: 35px auto 25px;
+    display: grid;
+    place-items: center;
+    border: 1px solid #aaa;
+    border-radius: 50%;
+    font-size: 25px;
+  }
+
+  .confirmation-card h1 {
+    font-family: "Playfair Display", serif;
+    font-size: clamp(34px, 5vw, 52px);
+    font-weight: 400;
+  }
+
+  .intro {
+    max-width: 500px;
+    margin: 20px auto 35px;
+    color: #777;
+    line-height: 1.8;
+  }
+
+  .reference,
+  .total {
+    padding: 15px;
+    background: #f5f3ef;
+    font-size: 13px;
+  }
+
+  .status-note {
+    margin: 25px 0;
+    padding: 20px;
+    background: #f5f3ef;
+    font-size: 13px;
+    color: #777;
+    line-height: 1.7;
+  }
+
+  .confirmation-card button,
+  .continue-link {
+    display: inline-block;
+    margin: 8px;
+    padding: 15px 30px;
+    border: 0;
+    background: #292824;
+    color: white;
+    text-decoration: none;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .confirmation-card button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+  }
+</style>

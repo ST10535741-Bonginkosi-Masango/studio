@@ -1,0 +1,25 @@
+
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    "global_fetch_strictly_public",
+    "nodejs_compat"
+  ],
+  "name": "websitesim",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "studio_orders",
+      "database_name": "studio-orders",
+      "database_id": "60ed20e6-1b6c-4e8a-929e-f9fd583d962e"
+    }
+  ]
+}

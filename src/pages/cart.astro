@@ -1,0 +1,226 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your Cart | STUDIO.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f8f7f3; color: #24231f; font-family: 'DM Sans', sans-serif; }
+    a { color: inherit; text-decoration: none; }
+    header { padding: 25px 7%; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e7e4dc; }
+    .logo { font-size: 25px; font-weight: 700; letter-spacing: 3px; }
+    nav { display: flex; gap: 24px; font-size: 13px; }
+    main { padding: 70px 8%; max-width: 1100px; margin: auto; }
+    h1, h2 { font-family: 'Playfair Display', serif; font-weight: 400; }
+    h1 { font-size: 55px; margin: 10px 0 35px; }
+    .eyebrow { font-size: 11px; letter-spacing: 3px; color: #777; text-transform: uppercase; }
+    .cart-layout { display: grid; grid-template-columns: 1.6fr .8fr; gap: 55px; }
+    .cart-item { display: grid; grid-template-columns: 120px 1fr auto; gap: 20px; padding: 22px 0; border-bottom: 1px solid #e2dfd7; }
+    .cart-item img { width: 120px; height: 130px; object-fit: cover; }
+    .cart-item h2 { font-size: 21px; margin: 5px 0; }
+    .muted { font-size: 12px; color: #777; }
+    .quantity { display: flex; align-items: center; gap: 12px; margin-top: 15px; }
+    .quantity button, .remove { background: none; border: 1px solid #d8d4ca; padding: 7px 11px; cursor: pointer; }
+    .remove { border: 0; text-decoration: underline; font-size: 12px; }
+    .summary { background: #efeee8; padding: 28px; height: max-content; }
+    .summary h2 { font-size: 27px; margin-top: 0; }
+    .summary-line { display: flex; justify-content: space-between; gap: 15px; margin: 20px 0; font-size: 13px; }
+    .total { border-top: 1px solid #d8d4ca; padding-top: 20px; font-weight: 700; }
+    .button { display: block; text-align: center; background: #25241f; color: white; padding: 16px; margin-top: 20px; font-size: 12px; }
+    .continue { display: inline-block; margin-top: 25px; text-decoration: underline; font-size: 12px; }
+    .empty { padding: 35px 0; color: #777; }
+    .notice { font-size: 11px; color: #777; line-height: 1.7; margin-top: 18px; }
+    footer { padding: 35px 7%; border-top: 1px solid #e7e4dc; color: #777; font-size: 12px; }
+    @media(max-width:750px) {
+      header { align-items: flex-start; gap: 20px; flex-direction: column; }
+      nav { flex-wrap: wrap; gap: 14px; }
+      main { padding: 50px 6%; }
+      .cart-layout { grid-template-columns: 1fr; gap: 30px; }
+      .cart-item { grid-template-columns: 85px 1fr auto; gap: 12px; }
+      .cart-item img { width: 85px; height: 105px; }
+      h1 { font-size: 43px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="logo" href="/">STUDIO.</a>
+    <nav aria-label="Main navigation">
+      <a href="/">Home</a>
+      <a href="/gallery/">Gallery</a>
+      <a href="/shop/">Shop</a>
+      <a href="/about/">About</a>
+      <a href="/contact/">Contact</a>
+      <a href="/cart/">Cart</a>
+    </nav>
+  </header>
+
+  <main>
+    <span class="eyebrow">Your selection</span>
+    <h1>Your cart</h1>
+
+    <div id="empty" class="empty" hidden>
+      <p>Your cart is currently empty.</p>
+      <a class="continue" href="/shop/">CONTINUE SHOPPING</a>
+    </div>
+
+    <div id="cart-layout" class="cart-layout" hidden>
+      <section>
+        <div id="items"></div>
+        <a class="continue" href="/shop/">← CONTINUE SHOPPING</a>
+      </section>
+
+      <aside class="summary">
+        <h2>Order summary</h2>
+        <div class="summary-line">
+          <span>Subtotal</span>
+          <span id="subtotal">R0.00</span>
+        </div>
+        <div class="summary-line">
+          <span>Delivery</span>
+          <span>Calculated later</span>
+        </div>
+        <div class="summary-line total">
+          <span>Total</span>
+          <span id="total">R0.00</span>
+        </div>
+
+        <a class="button" href="/checkout/">PROCEED TO CHECKOUT</a>
+
+        <p class="notice">
+          Demonstration storefront. No payment will be collected and no real order will be placed.
+        </p>
+      </aside>
+    </div>
+  </main>
+
+  <footer>© 2026 STUDIO. All rights reserved.</footer>
+
+  <script>
+    const KEY = "studio-cart";
+    const itemsElement = document.querySelector("#items");
+    const emptyElement = document.querySelector("#empty");
+    const layoutElement = document.querySelector("#cart-layout");
+
+    function readCart() {
+      try {
+        const value = JSON.parse(localStorage.getItem(KEY) || "[]");
+
+        if (!Array.isArray(value)) return [];
+
+        return value.filter(item =>
+          item &&
+          typeof item.name === "string" &&
+          Number.isFinite(Number(item.price)) &&
+          Number(item.price) >= 0 &&
+          Number.isFinite(Number(item.quantity)) &&
+          Number(item.quantity) > 0
+        ).map(item => ({
+          ...item,
+          price: Number(item.price),
+          quantity: Math.max(1, Math.floor(Number(item.quantity)))
+        }));
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCart(cart) {
+      localStorage.setItem(KEY, JSON.stringify(cart));
+      render();
+    }
+
+    function money(value) {
+      return "R" + value.toFixed(2);
+    }
+
+    function render() {
+      const cart = readCart();
+
+      itemsElement.replaceChildren();
+      emptyElement.hidden = cart.length !== 0;
+      layoutElement.hidden = cart.length === 0;
+
+      cart.forEach((item, index) => {
+        const article = document.createElement("article");
+        article.className = "cart-item";
+
+        const img = document.createElement("img");
+        img.src = item.image || "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=400&q=80";
+        img.alt = item.name;
+
+        const details = document.createElement("div");
+
+        const heading = document.createElement("h2");
+        heading.textContent = item.name;
+
+        const size = document.createElement("p");
+        size.className = "muted";
+        size.textContent = "Size: " + (item.size || "Not specified");
+
+        const price = document.createElement("p");
+        price.textContent = money(item.price);
+
+        const quantity = document.createElement("div");
+        quantity.className = "quantity";
+
+        const minus = document.createElement("button");
+        minus.type = "button";
+        minus.textContent = "−";
+        minus.setAttribute("aria-label", "Decrease quantity");
+        minus.addEventListener("click", () => {
+          const updated = readCart();
+          updated[index].quantity = Math.max(1, updated[index].quantity - 1);
+          saveCart(updated);
+        });
+
+        const count = document.createElement("span");
+        count.textContent = String(item.quantity);
+
+        const plus = document.createElement("button");
+        plus.type = "button";
+        plus.textContent = "+";
+        plus.setAttribute("aria-label", "Increase quantity");
+        plus.addEventListener("click", () => {
+          const updated = readCart();
+          updated[index].quantity += 1;
+          saveCart(updated);
+        });
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove";
+        remove.textContent = "Remove";
+        remove.addEventListener("click", () => {
+          const updated = readCart();
+          updated.splice(index, 1);
+          saveCart(updated);
+        });
+
+        quantity.append(minus, count, plus, remove);
+        details.append(heading, size, price, quantity);
+
+        const lineTotal = document.createElement("strong");
+        lineTotal.textContent = money(item.price * item.quantity);
+
+        article.append(img, details, lineTotal);
+        itemsElement.append(article);
+      });
+
+      const subtotal = cart.reduce(
+        (sum, item) => sum + item.price * item.quantity,
+        0
+      );
+
+      document.querySelector("#subtotal").textContent = money(subtotal);
+      document.querySelector("#total").textContent = money(subtotal);
+    }
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,330 @@
+
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Contact | STUDIO."
+  description="Get in touch with STUDIO. for print enquiries, photography bookings and collaborations."
+>
+  <main class="contact-page">
+    <section class="contact-intro">
+      <p class="eyebrow">GET IN TOUCH</p>
+      <h1>We'd love to hear from you.</h1>
+      <p class="intro-text">
+        Whether you're interested in a photograph, planning a project
+        or simply have a question, we'd be happy to hear from you.
+      </p>
+    </section>
+
+    <section class="contact-layout">
+      <div class="contact-information">
+        <p class="eyebrow">LET'S CONNECT</p>
+        <h2>Every good conversation starts somewhere.</h2>
+
+        <p>
+          Have a question about a print, your order or a possible
+          collaboration? Use the form to tell us a little more.
+        </p>
+
+        <div class="information-item">
+          <span>EMAIL</span>
+          <p>hello@example.com</p>
+        </div>
+
+        <div class="information-item">
+          <span>LOCATION</span>
+          <p>South Africa</p>
+        </div>
+
+        <div class="information-item">
+          <span>ENQUIRIES</span>
+          <p>Prints, photography bookings and collaborations.</p>
+        </div>
+
+        <div class="contact-note">
+          <p>
+            We appreciate your interest in STUDIO. and look forward
+            to hearing what you have in mind.
+          </p>
+        </div>
+      </div>
+
+      <div class="form-container">
+        <p class="eyebrow">SEND AN ENQUIRY</p>
+        <h2>Tell us about it.</h2>
+
+        <form class="contact-form" id="contact-form">
+          <label>
+            Your name
+            <input
+              type="text"
+              name="name"
+              placeholder="Enter your name"
+              required
+              maxlength="100"
+            />
+          </label>
+
+          <label>
+            Email address
+            <input
+              type="email"
+              name="email"
+              placeholder="you@example.com"
+              required
+              maxlength="150"
+            />
+          </label>
+
+          <label>
+            What are you enquiring about?
+            <select name="enquiry" required>
+              <option value="" disabled selected>Select an enquiry type</option>
+              <option value="Print order">Print order</option>
+              <option value="Photography booking">Photography booking</option>
+              <option value="Collaboration">Collaboration</option>
+              <option value="General question">General question</option>
+            </select>
+          </label>
+
+          <label>
+            Subject
+            <input
+              type="text"
+              name="subject"
+              placeholder="What is your enquiry about?"
+              required
+              maxlength="150"
+            />
+          </label>
+
+          <label>
+            Your message
+            <textarea
+              name="message"
+              placeholder="Tell us a little more..."
+              required
+              maxlength="2000"
+            ></textarea>
+          </label>
+
+          <button type="submit">SEND MESSAGE</button>
+
+          <p id="form-message" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+</BaseLayout>
+
+<script>
+  const form = document.querySelector("#contact-form");
+  const message = document.querySelector("#form-message");
+
+  if (form instanceof HTMLFormElement && message) {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      message.textContent =
+        "Thank you for your enquiry. This is a demonstration form, so your message has not actually been sent.";
+
+      form.reset();
+    });
+  }
+</script>
+
+<style>
+  .contact-page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 30px 100px;
+  }
+
+  .contact-intro {
+    max-width: 850px;
+    margin: 0 auto;
+    padding: 100px 20px 75px;
+    text-align: center;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 2.5px;
+    color: #888278;
+    font-weight: 500;
+  }
+
+  .contact-intro h1 {
+    font-family: "Playfair Display", serif;
+    font-size: clamp(42px, 6vw, 68px);
+    font-weight: 400;
+    line-height: 1.15;
+    margin: 20px 0;
+  }
+
+  .intro-text {
+    max-width: 580px;
+    margin: 0 auto;
+    color: #77736b;
+    font-size: 14px;
+    line-height: 2;
+  }
+
+  .contact-layout {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: 100px;
+    align-items: start;
+    padding: 45px 0;
+  }
+
+  .contact-information h2,
+  .form-container h2 {
+    font-family: "Playfair Display", serif;
+    font-size: 35px;
+    line-height: 1.3;
+    font-weight: 400;
+    margin: 20px 0;
+  }
+
+  .contact-information > p:not(.eyebrow) {
+    color: #77736b;
+    font-size: 14px;
+    line-height: 2;
+  }
+
+  .information-item {
+    border-top: 1px solid #e7e4dc;
+    padding: 22px 0;
+    margin-top: 12px;
+  }
+
+  .information-item span {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #888278;
+  }
+
+  .information-item p {
+    margin: 9px 0 0;
+    font-size: 14px;
+    color: #24231f;
+  }
+
+  .contact-note {
+    background: #efeee9;
+    padding: 22px;
+    margin-top: 25px;
+  }
+
+  .contact-note p {
+    color: #77736b;
+    font-size: 13px;
+    line-height: 1.9;
+    margin: 0;
+  }
+
+  .form-container {
+    background: #fff;
+    padding: 42px;
+    border: 1px solid #e7e4dc;
+  }
+
+  .form-container h2 {
+    margin-top: 12px;
+    margin-bottom: 30px;
+  }
+
+  .contact-form {
+    display: grid;
+    gap: 22px;
+  }
+
+  .contact-form label {
+    display: grid;
+    gap: 9px;
+    font-size: 12px;
+    color: #555149;
+  }
+
+  .contact-form input,
+  .contact-form textarea,
+  .contact-form select {
+    width: 100%;
+    padding: 15px;
+    border: 1px solid #dedbd3;
+    background: #fdfcf9;
+    color: #24231f;
+    font-family: inherit;
+    font-size: 13px;
+    border-radius: 0;
+  }
+
+  .contact-form textarea {
+    min-height: 150px;
+    resize: vertical;
+  }
+
+  .contact-form input:focus,
+  .contact-form textarea:focus,
+  .contact-form select:focus {
+    outline: 1px solid #77736b;
+    border-color: #77736b;
+  }
+
+  .contact-form button {
+    width: 100%;
+    padding: 17px;
+    background: #25241f;
+    color: #fff;
+    border: none;
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+
+  .contact-form button:hover {
+    background: #555149;
+  }
+
+  #form-message {
+    font-size: 12px;
+    line-height: 1.8;
+    color: #68665f;
+    margin: 0;
+  }
+
+  @media (max-width: 800px) {
+    .contact-layout {
+      grid-template-columns: 1fr;
+      gap: 55px;
+    }
+
+    .contact-intro {
+      padding: 75px 10px 50px;
+    }
+
+    .form-container {
+      padding: 28px;
+    }
+  }
+
+  @media (max-width: 500px) {
+    .contact-page {
+      padding-left: 18px;
+      padding-right: 18px;
+    }
+
+    .form-container {
+      padding: 22px;
+    }
+
+    .contact-information h2,
+    .form-container h2 {
+      font-size: 30px;
+    }
+  }
+</style>
