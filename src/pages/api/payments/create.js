@@ -16,7 +16,6 @@ function json(data, status = 200) {
   });
 }
 
-// PHP-compatible urlencode() for custom payment signatures.
 function phpEncode(value) {
   return encodeURIComponent(String(value).trim())
     .replace(/[!'()*~]/g, (character) =>
@@ -45,9 +44,7 @@ export async function POST({ request }) {
     const origin = request.headers.get("origin");
 
     if (!origin || origin !== requestOrigin) {
-      return json({
-        error: "Request could not be verified.",
-      }, 403);
+      return json({ error: "Request could not be verified." }, 403);
     }
 
     const contentType = (
@@ -55,9 +52,7 @@ export async function POST({ request }) {
     ).split(";")[0].trim().toLowerCase();
 
     if (contentType !== "application/json") {
-      return json({
-        error: "JSON requests are required.",
-      }, 415);
+      return json({ error: "JSON requests are required." }, 415);
     }
 
     const contentLength = Number(
@@ -65,17 +60,13 @@ export async function POST({ request }) {
     );
 
     if (contentLength > 5000) {
-      return json({
-        error: "Request is too large.",
-      }, 413);
+      return json({ error: "Request is too large." }, 413);
     }
 
     const rawBody = await request.text();
 
     if (new TextEncoder().encode(rawBody).length > 5000) {
-      return json({
-        error: "Request is too large.",
-      }, 413);
+      return json({ error: "Request is too large." }, 413);
     }
 
     let body;
@@ -83,9 +74,7 @@ export async function POST({ request }) {
     try {
       body = JSON.parse(rawBody);
     } catch {
-      return json({
-        error: "Invalid request data.",
-      }, 400);
+      return json({ error: "Invalid request data." }, 400);
     }
 
     const reference = body?.reference;
@@ -94,32 +83,17 @@ export async function POST({ request }) {
       typeof reference !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reference)
     ) {
-      return json({
-        error: "Invalid order reference.",
-      }, 400);
+      return json({ error: "Invalid order reference." }, 400);
     }
 
     if (env.PAYFAST_MODE !== "sandbox") {
-      return json({
-        error: "Only sandbox payments are enabled.",
-      }, 503);
+      return json({ error: "Only sandbox payments are enabled." }, 503);
     }
 
-    const merchantId = String(
-      env.PAYFAST_MERCHANT_ID || ""
-    ).trim();
-
-    const merchantKey = String(
-      env.PAYFAST_MERCHANT_KEY || ""
-    ).trim();
-
-    const passphrase = String(
-      env.PAYFAST_PASSPHRASE || ""
-    ).trim();
-
-    const siteUrl = String(
-      env.PAYFAST_SITE_URL || ""
-    ).trim();
+    const merchantId = String(env.PAYFAST_MERCHANT_ID || "").trim();
+    const merchantKey = String(env.PAYFAST_MERCHANT_KEY || "").trim();
+    const passphrase = String(env.PAYFAST_PASSPHRASE || "").trim();
+    const siteUrl = String(env.PAYFAST_SITE_URL || "").trim();
 
     if (!merchantId || !merchantKey || !siteUrl) {
       return json({
@@ -132,9 +106,7 @@ export async function POST({ request }) {
     try {
       websiteUrl = new URL(siteUrl);
     } catch {
-      return json({
-        error: "PAYFAST_SITE_URL is invalid.",
-      }, 503);
+      return json({ error: "PAYFAST_SITE_URL is invalid." }, 503);
     }
 
     if (
@@ -154,9 +126,7 @@ export async function POST({ request }) {
     const database = env.studio_orders;
 
     if (!database) {
-      return json({
-        error: "Order service unavailable.",
-      }, 503);
+      return json({ error: "Order service unavailable." }, 503);
     }
 
     const order = await database.prepare(`
@@ -173,21 +143,15 @@ export async function POST({ request }) {
     `).bind(reference).first();
 
     if (!order) {
-      return json({
-        error: "Order not found.",
-      }, 404);
+      return json({ error: "Order not found." }, 404);
     }
 
     if (order.payment_status !== "pending") {
-      return json({
-        error: "This order is not awaiting payment.",
-      }, 409);
+      return json({ error: "This order is not awaiting payment." }, 409);
     }
 
     if (order.currency !== "ZAR") {
-      return json({
-        error: "This order has an unsupported currency.",
-      }, 500);
+      return json({ error: "This order has an unsupported currency." }, 500);
     }
 
     const amount = Number(order.total_amount);
@@ -197,9 +161,7 @@ export async function POST({ request }) {
       amount <= 0 ||
       amount > 10000000
     ) {
-      return json({
-        error: "Invalid order amount.",
-      }, 500);
+      return json({ error: "Invalid order amount." }, 500);
     }
 
     const nameParts = String(order.customer_name || "")
@@ -209,21 +171,16 @@ export async function POST({ request }) {
     const firstName = nameParts.shift() || "Customer";
     const lastName = nameParts.join(" ");
 
-    const customerEmail = String(
-      order.customer_email || ""
-    ).trim();
+    const customerEmail = String(order.customer_email || "").trim();
 
     if (
       !customerEmail ||
       customerEmail.length > 100 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)
     ) {
-      return json({
-        error: "Invalid customer email address.",
-      }, 500);
+      return json({ error: "Invalid customer email address." }, 500);
     }
 
-    // Keep the documented custom-integration field order.
     const fields = {
       merchant_id: merchantId,
       merchant_key: merchantKey,
@@ -238,10 +195,7 @@ export async function POST({ request }) {
         websiteUrl
       ).toString(),
 
-      notify_url: new URL(
-        "/api/payments/itn",
-        websiteUrl
-      ).toString(),
+      notify_url: new URL("/api/payments/itn", websiteUrl).toString(),
 
       name_first: firstName,
       name_last: lastName,
@@ -252,16 +206,20 @@ export async function POST({ request }) {
       item_name: `STUDIO. order ${reference}`,
     };
 
-    const signature = createSignature(
-      fields,
-      passphrase
+    // Trim values and drop blanks so signed data === posted data.
+    const cleanFields = Object.fromEntries(
+      Object.entries(fields)
+        .map(([key, value]) => [key, String(value).trim()])
+        .filter(([, value]) => value !== "")
     );
+
+    const signature = createSignature(cleanFields, passphrase);
 
     return json({
       success: true,
       action: PAYFAST_PROCESS_URL,
       fields: {
-        ...fields,
+        ...cleanFields,
         signature,
       },
     });
