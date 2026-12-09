@@ -335,14 +335,15 @@ export async function POST({ request }) {
 
     const order = await database.prepare(`
       SELECT
-        id,
-        total_amount,
-        currency,
-        payment_status
+      id,
+      total_amount,
+      currency,
+      payment_status,
+      payment_reference
       FROM orders
       WHERE id = ?
       LIMIT 1
-    `).bind(reference).first();
+      `).bind(reference).first();
 
     if (!order) {
       return response(404, "Order not found.");
@@ -389,11 +390,23 @@ export async function POST({ request }) {
     }
 
     if (order.payment_status === "paid") {
-      return response(
-        200,
-        "Payment already recorded."
-      );
-    }
+  if (order.payment_reference !== data.pf_payment_id) {
+    console.error(
+      "Payment reference mismatch for already-paid order:",
+      reference
+    );
+
+    return response(
+      409,
+      "Payment reference mismatch for already-paid order."
+    );
+  }
+
+  return response(
+    200,
+    "Payment already recorded."
+  );
+}
 
     if (order.payment_status !== "pending") {
       return response(
