@@ -33,7 +33,11 @@ function clean(value, max = 200) {
 }
 
 function validateCustomer(customer) {
-  if (!customer || typeof customer !== "object") {
+  if (
+    !customer ||
+    typeof customer !== "object" ||
+    Array.isArray(customer)
+  ) {
     return "Customer details are missing.";
   }
 
@@ -49,7 +53,9 @@ function validateCustomer(customer) {
     notes: clean(customer.notes, 500),
   };
 
-  if (result.name.length < 2) return "Please enter your full name.";
+  if (result.name.length < 2) {
+    return "Please enter your full name.";
+  }
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result.email)) {
     return "Please enter a valid email address.";
@@ -78,20 +84,24 @@ function validateCustomer(customer) {
 
 function calculateItems(items) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 20) {
-    return { error: "Your cart contains an invalid number of items." };
+    return {
+      error: "Your cart contains an invalid number of items.",
+    };
   }
 
   const calculated = [];
   let total = 0;
 
   for (const item of items) {
-    const slug = clean(item?.slug, 100);
-    const size = clean(item?.size, 10);
-    const quantity = Number(item?.quantity);
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      return { error: "An item in your cart is invalid." };
+    }
 
-    const product = PRODUCTS[slug];
+    const slug = clean(item.slug, 100);
+    const size = clean(item.size, 10);
+    const quantity = Number(item.quantity);
 
-    if (!product) {
+    if (!Object.hasOwn(PRODUCTS, slug)) {
       return { error: "A product in your cart is unavailable." };
     }
 
@@ -104,11 +114,21 @@ function calculateItems(items) {
       quantity < 1 ||
       quantity > 20
     ) {
-      return { error: "Product quantities must be between 1 and 20." };
+      return {
+        error: "Product quantities must be between 1 and 20.",
+      };
     }
 
+    const product = PRODUCTS[slug];
     const unitPrice = product.basePrice + SIZE_SURCHARGES[size];
     const lineTotal = unitPrice * quantity;
+
+    if (
+      !Number.isSafeInteger(unitPrice) ||
+      !Number.isSafeInteger(lineTotal)
+    ) {
+      return { error: "An item price is invalid." };
+    }
 
     total += lineTotal;
 
@@ -122,7 +142,11 @@ function calculateItems(items) {
     });
   }
 
-  if (!Number.isSafeInteger(total) || total <= 0 || total > 10000000) {
+  if (
+    !Number.isSafeInteger(total) ||
+    total <= 0 ||
+    total > 10000000
+  ) {
     return { error: "The order total is invalid." };
   }
 
@@ -138,8 +162,20 @@ export async function POST({ request }) {
       return json({ error: "Request could not be verified." }, 403);
     }
 
-    if (!(request.headers.get("content-type") || "").includes("application/json")) {
+    const contentType = (
+      request.headers.get("content-type") || ""
+    ).split(";")[0].trim().toLowerCase();
+
+    if (contentType !== "application/json") {
       return json({ error: "JSON requests are required." }, 415);
+    }
+
+    const contentLength = Number(
+      request.headers.get("content-length") || 0
+    );
+
+    if (contentLength > 20000) {
+      return json({ error: "Request is too large." }, 413);
     }
 
     const rawBody = await request.text();
@@ -153,6 +189,14 @@ export async function POST({ request }) {
     try {
       body = JSON.parse(rawBody);
     } catch {
+      return json({ error: "Invalid request data." }, 400);
+    }
+
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
       return json({ error: "Invalid request data." }, 400);
     }
 
@@ -180,12 +224,27 @@ export async function POST({ request }) {
     const statements = [
       database.prepare(`
         INSERT INTO orders (
-          id, customer_name, customer_email, customer_phone,
-          delivery_address, delivery_suburb, delivery_city,
-          delivery_province, delivery_postal_code, customer_notes,
-          total_amount, currency, payment_status, fulfilment_status
+          id,
+          customer_name,
+          customer_email,
+          customer_phone,
+          delivery_address,
+          delivery_suburb,
+          delivery_city,
+          delivery_province,
+          delivery_postal_code,
+          customer_notes,
+          total_amount,
+          currency,
+          payment_status,
+          fulfilment_status
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ZAR', 'pending', 'awaiting_payment')
+        VALUES (
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          'ZAR',
+          'pending',
+          'awaiting_payment'
+        )
       `).bind(
         reference,
         customer.name,
@@ -205,8 +264,13 @@ export async function POST({ request }) {
       statements.push(
         database.prepare(`
           INSERT INTO order_items (
-            order_id, product_slug, product_name, print_size,
-            quantity, unit_price, line_total
+            order_id,
+            product_slug,
+            product_name,
+            print_size,
+            quantity,
+            unit_price,
+            line_total
           )
           VALUES (?, ?, ?, ?, ?, ?, ?)
         `).bind(

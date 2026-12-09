@@ -14,76 +14,83 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <div class="checkout-layout">
       <section>
         <form id="checkout-form">
-          <h2>Delivery details</h2>
-
-          <div class="form-grid">
-            <label>
-              Full name
-              <input name="name" required maxlength="100" autocomplete="name" />
-            </label>
-
-            <label>
-              Email address
-              <input name="email" type="email" required maxlength="254" autocomplete="email" />
-            </label>
-
-            <label>
-              Phone number
-              <input name="phone" type="tel" required maxlength="25" autocomplete="tel" />
-            </label>
-
-            <label>
-              Street address
-              <input name="address" required maxlength="200" autocomplete="street-address" />
-            </label>
-
-            <label>
-              Suburb
-              <input name="suburb" required maxlength="100" />
-            </label>
-
-            <label>
-              City
-              <input name="city" required maxlength="100" autocomplete="address-level2" />
-            </label>
-
-            <label>
-              Province
-              <select name="province" required>
-                <option value="">Select province</option>
-                <option>Eastern Cape</option>
-                <option>Free State</option>
-                <option>Gauteng</option>
-                <option>KwaZulu-Natal</option>
-                <option>Limpopo</option>
-                <option>Mpumalanga</option>
-                <option>North West</option>
-                <option>Northern Cape</option>
-                <option>Western Cape</option>
-              </select>
-            </label>
-
-            <label>
-              Postal code
-              <input name="postalCode" required maxlength="15" autocomplete="postal-code" />
-            </label>
+          <div id="retry-notice" class="retry-notice" hidden>
+            <strong>You already have an order awaiting payment.</strong>
+            Your saved order details are shown here. You can retry payment below.
           </div>
 
-          <label class="notes-label">
-            Additional notes (optional)
-            <textarea name="notes" rows="4" maxlength="500"></textarea>
-          </label>
+          <div id="customer-fields">
+            <h2>Delivery details</h2>
 
-          <div class="payment-notice">
-            <strong>Secure payment through PayFast</strong>
-            You will be redirected to PayFast to complete your payment.
-            This website does not collect or store your card details.
+            <div class="form-grid">
+              <label>
+                Full name
+                <input name="name" required maxlength="100" autocomplete="name" />
+              </label>
+
+              <label>
+                Email address
+                <input name="email" type="email" required maxlength="254" autocomplete="email" />
+              </label>
+
+              <label>
+                Phone number
+                <input name="phone" type="tel" required maxlength="25" autocomplete="tel" />
+              </label>
+
+              <label>
+                Street address
+                <input name="address" required maxlength="200" autocomplete="street-address" />
+              </label>
+
+              <label>
+                Suburb
+                <input name="suburb" required maxlength="100" />
+              </label>
+
+              <label>
+                City
+                <input name="city" required maxlength="100" autocomplete="address-level2" />
+              </label>
+
+              <label>
+                Province
+                <select name="province" required>
+                  <option value="">Select province</option>
+                  <option>Eastern Cape</option>
+                  <option>Free State</option>
+                  <option>Gauteng</option>
+                  <option>KwaZulu-Natal</option>
+                  <option>Limpopo</option>
+                  <option>Mpumalanga</option>
+                  <option>North West</option>
+                  <option>Northern Cape</option>
+                  <option>Western Cape</option>
+                </select>
+              </label>
+
+              <label>
+                Postal code
+                <input name="postalCode" required maxlength="15" autocomplete="postal-code" />
+              </label>
+            </div>
+
+            <label class="notes-label">
+              Additional notes (optional)
+              <textarea name="notes" rows="4" maxlength="500"></textarea>
+            </label>
+
+            <div class="payment-notice">
+              <strong>Secure payment through PayFast</strong>
+              You will be redirected to PayFast to complete your payment.
+              This website does not collect or store your card details.
+            </div>
           </div>
 
           <p id="checkout-error" role="alert"></p>
 
-          <button id="submit-order" type="submit">
-            Continue to payment
+          <button id="submit-order" type="submit" disabled>
+            Loading your order...
           </button>
         </form>
       </section>
@@ -114,15 +121,22 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     "print-collection-04": { name: "Coastal Calm", price: 650 },
   };
 
-  const surcharges = { A4: 0, A3: 150, A2: 300 };
+  const surcharges = {
+    A4: 0,
+    A3: 150,
+    A2: 300,
+  };
 
   const form = document.querySelector("#checkout-form");
+  const customerFields = document.querySelector("#customer-fields");
+  const retryNotice = document.querySelector("#retry-notice");
   const itemsContainer = document.querySelector("#order-items");
   const totalElement = document.querySelector("#order-total");
   const errorElement = document.querySelector("#checkout-error");
   const submitButton = document.querySelector("#submit-order");
 
   let cart = [];
+  let pendingOrder = false;
 
   function money(value) {
     return new Intl.NumberFormat("en-ZA", {
@@ -133,10 +147,44 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   function getCart() {
     try {
-      const saved = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+      const saved = JSON.parse(
+        localStorage.getItem(CART_KEY) || "[]"
+      );
+
       return Array.isArray(saved) ? saved : [];
     } catch {
       return [];
+    }
+  }
+
+  function renderItems(items) {
+    itemsContainer.replaceChildren();
+
+    if (!Array.isArray(items) || items.length === 0) {
+      itemsContainer.textContent = "No order items were found.";
+      totalElement.textContent = money(0);
+      return;
+    }
+
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = "summary-item";
+
+      const details = document.createElement("div");
+
+      const name = document.createElement("strong");
+      name.textContent = item.name;
+
+      const description = document.createElement("p");
+      description.textContent =
+        `${item.size} · Quantity ${item.quantity}`;
+
+      const price = document.createElement("span");
+      price.textContent = money(item.lineTotal);
+
+      details.append(name, description);
+      row.append(details, price);
+      itemsContainer.append(row);
     }
   }
 
@@ -147,12 +195,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
       if (
         !product ||
-        surcharges[item.size] === undefined ||
+        !Object.hasOwn(surcharges, item.size) ||
         !Number.isInteger(quantity) ||
         quantity < 1 ||
         quantity > 20
       ) {
-        throw new Error("Your cart contains an invalid item. Please review it.");
+        throw new Error(
+          "Your cart contains an invalid item. Please review it."
+        );
       }
 
       const unitPrice = product.price + surcharges[item.size];
@@ -170,63 +220,129 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   function renderCart() {
     cart = getCart();
-    itemsContainer.replaceChildren();
 
-    if (cart.length === 0 && !sessionStorage.getItem(PENDING_KEY)) {
+    if (cart.length === 0) {
       itemsContainer.textContent = "Your cart is empty.";
       totalElement.textContent = money(0);
       submitButton.disabled = true;
+      submitButton.textContent = "Your cart is empty";
       return;
     }
 
     try {
       const items = calculateCart();
-      let total = 0;
+      const total = items.reduce(
+        (sum, item) => sum + item.lineTotal,
+        0
+      );
 
-      items.forEach((item) => {
-        total += item.lineTotal;
-
-        const row = document.createElement("div");
-        row.className = "summary-item";
-
-        const details = document.createElement("div");
-        const name = document.createElement("strong");
-        name.textContent = item.name;
-
-        const description = document.createElement("p");
-        description.textContent = `${item.size} · Quantity ${item.quantity}`;
-
-        const price = document.createElement("span");
-        price.textContent = money(item.lineTotal);
-
-        details.append(name, description);
-        row.append(details, price);
-        itemsContainer.append(row);
-      });
-
-      if (items.length === 0) {
-        itemsContainer.textContent =
-          "You have an order awaiting payment. Continue below to retry payment.";
-      }
-
+      renderItems(items);
       totalElement.textContent = money(total);
+
+      submitButton.disabled = false;
+      submitButton.textContent = "Continue to payment";
     } catch (error) {
       itemsContainer.textContent = error.message;
+      totalElement.textContent = money(0);
       submitButton.disabled = true;
+      submitButton.textContent = "Review your cart";
+    }
+  }
+
+  function showPendingOrder(order) {
+    pendingOrder = true;
+
+    customerFields.hidden = true;
+    retryNotice.hidden = false;
+
+    form.querySelectorAll(
+      "input, select, textarea"
+    ).forEach((field) => {
+      field.required = false;
+      field.disabled = true;
+    });
+
+    renderItems(order.items);
+    totalElement.textContent = money(order.total);
+
+    submitButton.disabled = false;
+    submitButton.textContent = "Retry payment";
+  }
+
+  async function loadPendingOrder() {
+    const reference = sessionStorage.getItem(PENDING_KEY);
+
+    if (!reference) {
+      renderCart();
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `/api/orders/${encodeURIComponent(reference)}`,
+        { cache: "no-store" }
+      );
+
+      const order = await response.json();
+
+      if (!response.ok) {
+        throw new Error(order.error || "Could not retrieve your order.");
+      }
+
+      if (order.paymentStatus === "paid") {
+        sessionStorage.removeItem(PENDING_KEY);
+
+        itemsContainer.textContent =
+          "This order has already been paid.";
+
+        totalElement.textContent = money(order.total);
+        submitButton.disabled = true;
+        submitButton.textContent = "Order already paid";
+        return;
+      }
+
+      if (order.paymentStatus !== "pending") {
+        itemsContainer.textContent =
+          "This order is not currently available for payment.";
+
+        totalElement.textContent = money(order.total);
+        submitButton.disabled = true;
+        submitButton.textContent = "Payment unavailable";
+        return;
+      }
+
+      showPendingOrder(order);
+
+    } catch (error) {
+      errorElement.textContent =
+        `${error.message} You can return to your cart and try again.`;
+
+      renderCart();
     }
   }
 
   async function startPayment(reference) {
     const response = await fetch("/api/payments/create", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify({ reference }),
     });
 
     const result = await response.json();
 
     if (!response.ok || !result.success) {
-      throw new Error(result.error || "Could not start payment.");
+      throw new Error(
+        result.error || "Could not start payment."
+      );
+    }
+
+    if (
+      result.action !==
+      "https://sandbox.payfast.co.za/eng/process"
+    ) {
+      throw new Error("Unexpected payment destination.");
     }
 
     const paymentForm = document.createElement("form");
@@ -245,7 +361,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     paymentForm.submit();
   }
 
-  renderCart();
+  await loadPendingOrder();
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -257,11 +373,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     try {
       let reference = sessionStorage.getItem(PENDING_KEY);
 
-      // If an order was already created but payment setup failed,
-      // reuse that order rather than creating another one.
       if (!reference) {
         if (cart.length === 0) {
           throw new Error("Your cart is empty.");
+        }
+
+        if (!form.reportValidity()) {
+          submitButton.disabled = false;
+          submitButton.textContent = "Continue to payment";
+          return;
         }
 
         const formData = new FormData(form);
@@ -286,17 +406,22 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         const orderResponse = await fetch("/api/orders", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({ customer, items }),
         });
 
         const orderResult = await orderResponse.json();
 
         if (!orderResponse.ok || !orderResult.success) {
-          throw new Error(orderResult.error || "Could not create your order.");
+          throw new Error(
+            orderResult.error || "Could not create your order."
+          );
         }
 
         reference = orderResult.order.reference;
+
         sessionStorage.setItem(PENDING_KEY, reference);
         localStorage.removeItem(CART_KEY);
       }
@@ -308,7 +433,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         error.message || "Something went wrong. Please try again.";
 
       submitButton.disabled = false;
-      submitButton.textContent = "Continue to payment";
+      submitButton.textContent = pendingOrder
+        ? "Retry payment"
+        : "Continue to payment";
     }
   });
 </script>
@@ -389,7 +516,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     margin-top: 24px;
   }
 
-  .payment-notice {
+  .payment-notice,
+  .retry-notice {
     margin: 28px 0;
     padding: 18px;
     background: #f1eee8;
@@ -398,7 +526,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     line-height: 1.7;
   }
 
-  .payment-notice strong {
+  .payment-notice strong,
+  .retry-notice strong {
     display: block;
     margin-bottom: 5px;
     color: #292824;

@@ -1,8 +1,10 @@
-
 import { env } from "cloudflare:workers";
 import { createHash } from "node:crypto";
 
 export const prerender = false;
+
+const PAYFAST_PROCESS_URL =
+  "https://sandbox.payfast.co.za/eng/process";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -14,9 +16,10 @@ function json(data, status = 200) {
   });
 }
 
+// PHP-compatible urlencode() for custom payment signatures.
 function phpEncode(value) {
   return encodeURIComponent(String(value).trim())
-    .replace(/[!'()*]/g, (character) =>
+    .replace(/[!'()*~]/g, (character) =>
       `%${character.charCodeAt(0).toString(16).toUpperCase()}`
     )
     .replace(/%20/g, "+");
@@ -32,92 +35,231 @@ function createSignature(fields, passphrase) {
   }
 
   return createHash("md5")
-    .update(parts.join("&"))
+    .update(parts.join("&"), "utf8")
     .digest("hex");
 }
 
 export async function POST({ request }) {
   try {
+    const requestOrigin = new URL(request.url).origin;
     const origin = request.headers.get("origin");
 
-    if (!origin || origin !== new URL(request.url).origin) {
-      return json({ error: "Request could not be verified." }, 403);
+    if (!origin || origin !== requestOrigin) {
+      return json({
+        error: "Request could not be verified.",
+      }, 403);
     }
 
-    const { reference } = await request.json();
+    const contentType = (
+      request.headers.get("content-type") || ""
+    ).split(";")[0].trim().toLowerCase();
+
+    if (contentType !== "application/json") {
+      return json({
+        error: "JSON requests are required.",
+      }, 415);
+    }
+
+    const contentLength = Number(
+      request.headers.get("content-length") || 0
+    );
+
+    if (contentLength > 5000) {
+      return json({
+        error: "Request is too large.",
+      }, 413);
+    }
+
+    const rawBody = await request.text();
+
+    if (new TextEncoder().encode(rawBody).length > 5000) {
+      return json({
+        error: "Request is too large.",
+      }, 413);
+    }
+
+    let body;
+
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return json({
+        error: "Invalid request data.",
+      }, 400);
+    }
+
+    const reference = body?.reference;
 
     if (
       typeof reference !== "string" ||
-      !/^[A-F0-9-]{36}$/i.test(reference)
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reference)
     ) {
-      return json({ error: "Invalid order reference." }, 400);
+      return json({
+        error: "Invalid order reference.",
+      }, 400);
     }
 
     if (env.PAYFAST_MODE !== "sandbox") {
-      return json({ error: "Only sandbox payments are enabled in this stage." }, 503);
+      return json({
+        error: "Only sandbox payments are enabled.",
+      }, 503);
     }
 
-    const merchantId = env.PAYFAST_MERCHANT_ID;
-    const merchantKey = env.PAYFAST_MERCHANT_KEY;
-    const passphrase = env.PAYFAST_PASSPHRASE || "";
-    const siteUrl = env.PAYFAST_SITE_URL;
+    const merchantId = String(
+      env.PAYFAST_MERCHANT_ID || ""
+    ).trim();
+
+    const merchantKey = String(
+      env.PAYFAST_MERCHANT_KEY || ""
+    ).trim();
+
+    const passphrase = String(
+      env.PAYFAST_PASSPHRASE || ""
+    ).trim();
+
+    const siteUrl = String(
+      env.PAYFAST_SITE_URL || ""
+    ).trim();
 
     if (!merchantId || !merchantKey || !siteUrl) {
-      return json({ error: "PayFast sandbox configuration is incomplete." }, 503);
+      return json({
+        error: "PayFast sandbox configuration is incomplete.",
+      }, 503);
     }
 
-    const baseUrl = new URL(siteUrl);
+    let websiteUrl;
 
-    if (baseUrl.protocol !== "https:") {
-      return json({ error: "The website URL must use HTTPS." }, 503);
+    try {
+      websiteUrl = new URL(siteUrl);
+    } catch {
+      return json({
+        error: "PAYFAST_SITE_URL is invalid.",
+      }, 503);
+    }
+
+    if (
+      websiteUrl.protocol !== "https:" ||
+      websiteUrl.username ||
+      websiteUrl.password ||
+      websiteUrl.pathname !== "/" ||
+      websiteUrl.search ||
+      websiteUrl.hash ||
+      websiteUrl.origin !== requestOrigin
+    ) {
+      return json({
+        error: "PAYFAST_SITE_URL must match your HTTPS website origin.",
+      }, 503);
     }
 
     const database = env.studio_orders;
 
+    if (!database) {
+      return json({
+        error: "Order service unavailable.",
+      }, 503);
+    }
+
     const order = await database.prepare(`
-      SELECT id, customer_name, customer_email, total_amount, payment_status
+      SELECT
+        id,
+        customer_name,
+        customer_email,
+        total_amount,
+        currency,
+        payment_status
       FROM orders
       WHERE id = ?
       LIMIT 1
     `).bind(reference).first();
 
     if (!order) {
-      return json({ error: "Order not found." }, 404);
+      return json({
+        error: "Order not found.",
+      }, 404);
     }
 
     if (order.payment_status !== "pending") {
-      return json({ error: "This order is not awaiting payment." }, 409);
+      return json({
+        error: "This order is not awaiting payment.",
+      }, 409);
     }
 
-    const nameParts = order.customer_name.trim().split(/\s+/);
+    if (order.currency !== "ZAR") {
+      return json({
+        error: "This order has an unsupported currency.",
+      }, 500);
+    }
+
+    const amount = Number(order.total_amount);
+
+    if (
+      !Number.isSafeInteger(amount) ||
+      amount <= 0 ||
+      amount > 10000000
+    ) {
+      return json({
+        error: "Invalid order amount.",
+      }, 500);
+    }
+
+    const nameParts = String(order.customer_name || "")
+      .trim()
+      .split(/\s+/);
+
     const firstName = nameParts.shift() || "Customer";
     const lastName = nameParts.join(" ");
 
+    const customerEmail = String(
+      order.customer_email || ""
+    ).trim();
+
+    if (
+      !customerEmail ||
+      customerEmail.length > 100 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)
+    ) {
+      return json({
+        error: "Invalid customer email address.",
+      }, 500);
+    }
+
+    // Keep the documented custom-integration field order.
     const fields = {
       merchant_id: merchantId,
       merchant_key: merchantKey,
+
       return_url: new URL(
         `/order-confirmation/?reference=${encodeURIComponent(reference)}`,
-        baseUrl
+        websiteUrl
       ).toString(),
+
       cancel_url: new URL(
         `/order-confirmation/?reference=${encodeURIComponent(reference)}&payment=cancelled`,
-        baseUrl
+        websiteUrl
       ).toString(),
-      notify_url: new URL("/api/payments/itn", baseUrl).toString(),
+
+      notify_url: new URL(
+        "/api/payments/itn",
+        websiteUrl
+      ).toString(),
+
       name_first: firstName,
       name_last: lastName,
-      email_address: order.customer_email,
+      email_address: customerEmail,
+
       m_payment_id: reference,
-      amount: Number(order.total_amount).toFixed(2),
+      amount: amount.toFixed(2),
       item_name: `STUDIO. order ${reference}`,
     };
 
-    const signature = createSignature(fields, passphrase);
+    const signature = createSignature(
+      fields,
+      passphrase
+    );
 
     return json({
       success: true,
-      action: "https://sandbox.payfast.co.za/eng/process",
+      action: PAYFAST_PROCESS_URL,
       fields: {
         ...fields,
         signature,

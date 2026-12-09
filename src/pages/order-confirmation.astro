@@ -8,7 +8,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <section class="confirmation-card">
       <p class="eyebrow">STUDIO. / ORDER DETAILS</p>
 
-      <div class="confirmation-symbol">✓</div>
+      <div id="confirmation-symbol" class="confirmation-symbol">…</div>
 
       <h1 id="confirmation-heading">Checking your order.</h1>
 
@@ -36,39 +36,63 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const intro = document.querySelector("#confirmation-intro");
   const content = document.querySelector("#confirmation-content");
   const note = document.querySelector("#status-note");
+  const symbol = document.querySelector("#confirmation-symbol");
   const retryButton = document.querySelector("#retry-payment");
 
-  const reference = new URLSearchParams(location.search).get("reference");
-  const cancelled = new URLSearchParams(location.search).get("payment") === "cancelled";
+  const searchParams = new URLSearchParams(location.search);
+  const reference = searchParams.get("reference");
+  const cancelled = searchParams.get("payment") === "cancelled";
 
   function money(amount) {
+    const numericAmount = Number(amount);
+
+    if (!Number.isFinite(numericAmount)) {
+      return "Amount unavailable";
+    }
+
     return new Intl.NumberFormat("en-ZA", {
       style: "currency",
       currency: "ZAR",
-    }).format(amount);
+    }).format(numericAmount);
   }
 
   function showError(message) {
+    symbol.textContent = "!";
     heading.textContent = "We couldn't retrieve your order.";
     intro.textContent = message;
-    note.textContent = "Please contact the website owner if this continues.";
+    note.textContent =
+      "Please check the order reference or contact the website owner if this continues.";
+    retryButton.hidden = true;
   }
 
   async function retryPayment() {
+    if (!reference) return;
+
     retryButton.disabled = true;
     retryButton.textContent = "Preparing payment...";
 
     try {
       const response = await fetch("/api/payments/create", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ reference }),
       });
 
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.error || "Could not start payment.");
+        throw new Error(
+          result.error || "Could not start payment."
+        );
+      }
+
+      if (
+        result.action !==
+        "https://sandbox.payfast.co.za/eng/process"
+      ) {
+        throw new Error("Unexpected payment destination.");
       }
 
       const paymentForm = document.createElement("form");
@@ -113,25 +137,33 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
       const referenceElement = document.createElement("p");
       referenceElement.className = "reference";
-      referenceElement.textContent = `Order reference: ${order.reference}`;
+      referenceElement.textContent =
+        `Order reference: ${order.reference}`;
 
       const totalElement = document.createElement("p");
       totalElement.className = "total";
-      totalElement.textContent = `Order total: ${money(order.total)}`;
+      totalElement.textContent =
+        `Order total: ${money(order.total)}`;
 
       content.replaceChildren(referenceElement, totalElement);
 
       if (order.paymentStatus === "paid") {
+        symbol.textContent = "✓";
         heading.textContent = "Your payment is confirmed.";
-        intro.textContent = "Thank you. Your pre-order has been successfully paid.";
+        intro.textContent =
+          "Thank you. Your pre-order has been successfully paid.";
+
         note.textContent =
-          "Your order is now recorded as a pre-order and is awaiting print preparation.";
+          "Your order is recorded as a pre-order and is awaiting print preparation.";
+
         retryButton.hidden = true;
         sessionStorage.removeItem("studio-pending-order");
         return;
       }
 
       if (order.paymentStatus === "pending") {
+        symbol.textContent = "…";
+
         heading.textContent = cancelled
           ? "Payment was not completed."
           : "Your order is awaiting payment.";
@@ -143,12 +175,19 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           "You can retry payment below. Your order will only be confirmed after PayFast verifies it.";
 
         retryButton.hidden = false;
+        retryButton.disabled = false;
+        retryButton.textContent = "Try payment again";
         return;
       }
 
+      symbol.textContent = "!";
       heading.textContent = "Payment needs attention.";
-      intro.textContent = "Please contact the website owner about this order.";
-      note.textContent = `Payment status: ${order.paymentStatus}`;
+      intro.textContent =
+        "Please contact the website owner about this order.";
+
+      note.textContent =
+        `Payment status: ${order.paymentStatus}`;
+
       retryButton.hidden = true;
 
     } catch (error) {
@@ -211,6 +250,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     padding: 15px;
     background: #f5f3ef;
     font-size: 13px;
+    overflow-wrap: anywhere;
   }
 
   .status-note {

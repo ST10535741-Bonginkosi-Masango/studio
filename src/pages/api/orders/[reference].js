@@ -1,0 +1,87 @@
+
+import { env } from "cloudflare:workers";
+
+export const prerender = false;
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+export async function GET({ params }) {
+  try {
+    const reference = params.reference;
+
+    if (
+      typeof reference !== "string" ||
+      !/^[A-F0-9-]{36}$/i.test(reference)
+    ) {
+      return json({ error: "Invalid order reference." }, 400);
+    }
+
+    const database = env.studio_orders;
+
+    if (!database) {
+      return json({ error: "Order service unavailable." }, 503);
+    }
+
+    const order = await database.prepare(`
+      SELECT
+        id,
+        total_amount,
+        currency,
+        payment_status,
+        fulfilment_status
+      FROM orders
+      WHERE id = ?
+      LIMIT 1
+    `).bind(reference).first();
+
+    if (!order) {
+      return json({ error: "Order not found." }, 404);
+    }
+
+    const itemResult = await database.prepare(`
+      SELECT
+        product_slug,
+        product_name,
+        print_size,
+        quantity,
+        unit_price,
+        line_total
+      FROM order_items
+      WHERE order_id = ?
+      ORDER BY id ASC
+    `).bind(reference).all();
+
+    const items = (itemResult.results || []).map((item) => ({
+      slug: item.product_slug,
+      name: item.product_name,
+      size: item.print_size,
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      lineTotal: item.line_total,
+    }));
+
+    return json({
+      reference: order.id,
+      total: order.total_amount,
+      currency: order.currency,
+      paymentStatus: order.payment_status,
+      fulfilmentStatus: order.fulfilment_status,
+      items,
+    });
+
+  } catch (error) {
+    console.error("Order lookup error:", error);
+
+    return json({
+      error: "Could not retrieve order status.",
+    }, 500);
+  }
+}
