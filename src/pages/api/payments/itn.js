@@ -6,8 +6,11 @@ import {
 
 export const prerender = false;
 
-const PAYFAST_VALIDATE_URL =
-  "https://sandbox.payfast.co.za/eng/query/validate";
+function payfastValidateUrl() {
+  if (env.PAYFAST_MODE === "live") return "https://www.payfast.co.za/eng/query/validate";
+  if (env.PAYFAST_MODE === "sandbox") return "https://sandbox.payfast.co.za/eng/query/validate";
+  return null;
+}
 
 // PayFast's published ITN IPv4 ranges.
 const PAYFAST_IP_RANGES = [
@@ -162,11 +165,9 @@ function response(status, message) {
 
 export async function POST({ request }) {
   try {
-    if (env.PAYFAST_MODE !== "sandbox") {
-      return response(
-        503,
-        "Sandbox ITN endpoint is disabled."
-      );
+    const validationUrl = payfastValidateUrl();
+    if (!validationUrl) {
+      return response(503, "PayFast ITN mode is not configured.");
     }
 
     const contentType = (
@@ -290,7 +291,7 @@ export async function POST({ request }) {
       .join("&");
 
     const validation = await fetch(
-      PAYFAST_VALIDATE_URL,
+      validationUrl,
       {
         method: "POST",
         headers: {
