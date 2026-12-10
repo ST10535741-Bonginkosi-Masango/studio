@@ -201,8 +201,14 @@ async function handle({ request }) {
     }
     const revision = correcting ? Number(revisionHeader.slice(1, -1)) : null;
     const providedKey = request.headers.get("Idempotency-Key");
-    const key = providedKey ?? crypto.randomUUID();
-    if (key !== null && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key)) {
+    // Older open checkout pages do not send an idempotency key and cannot
+    // complete the current delivery-review/payment flow. Reject them before
+    // creating an order that the page cannot hand off to PayFast.
+    if (!correcting && !providedKey) {
+      return json({ error: "This checkout page is out of date. Refresh the page and review your order before continuing." }, 409);
+    }
+    const key = providedKey;
+    if (!key || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key)) {
       return json({ error: "Invalid checkout key." }, 400);
     }
     if (typeof customer === "string") {
