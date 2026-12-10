@@ -406,7 +406,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       if (response.status === 409) {
         throw new Error("A payment handoff has already been issued for this order. It may still be usable. Do not retry; check your order status and contact STUDIO for manual reconciliation if payment is not confirmed.");
       }
-      throw new Error(result.error || "The payment handoff could not be confirmed. Check your order status before taking further action.");
+      throw new Error("The payment handoff could not be confirmed. " + (result.error || "Check your order status before taking further action.") + " Do not retry until STUDIO has reconciled the order.");
     }
 
     if (![
