@@ -142,7 +142,7 @@ const { product } = Astro.props;
   sizeSelect.addEventListener("change", updatePrice);
 
   document.querySelector("#add-to-cart").addEventListener("click", () => {
-    const quantity = Math.floor(Number(quantityInput.value));
+    const quantity = Number(quantityInput.value);
 
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
       message.textContent = "Please enter a quantity between 1 and 20.";
