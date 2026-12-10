@@ -381,28 +381,6 @@ export async function POST({ request }) {
       return response(400, "Payment amount mismatch.");
     }
 
-    // A verified cancellation proves this PayFast attempt did not complete.
-    // Release the handoff once so the customer can retry. Remember its PayFast
-    // ID: a delayed duplicate cancellation must not release a newer handoff.
-    if (data.payment_status === "CANCELLED") {
-      const cancellation = await database.prepare(`
-        UPDATE orders
-        SET last_payment_handoff = NULL,
-            last_cancelled_payment_id = ?
-        WHERE id = ?
-          AND payment_status = 'pending'
-          AND last_payment_handoff IS NOT NULL
-          AND (last_cancelled_payment_id IS NULL OR last_cancelled_payment_id <> ?)
-      `).bind(data.pf_payment_id, reference, data.pf_payment_id).run();
-
-      return response(
-        200,
-        cancellation.meta?.changes === 1
-          ? "Payment cancellation verified; another payment attempt is available."
-          : "Cancellation notification received."
-      );
-    }
-
     // Only COMPLETE can mark an order as paid. Other statuses never settle it.
     if (data.payment_status !== "COMPLETE") {
       return response(
