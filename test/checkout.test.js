@@ -87,6 +87,19 @@ test("a lost creation response and changed-payload retry leave exactly one compl
     assert.equal((await order(request({customer:{...customer,...invalid},items}))).status,400);
   }
 });
+test("live mode returns PayFast production checkout destination", async () => {
+  setup();
+  const created = await order(request({customer,items}));
+  const {reference,acceptedDigest} = (await created.json()).order;
+  env.PAYFAST_MODE = "live";
+  try {
+    const response = await payment(request({reference,acceptedDigest}));
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).action,"https://www.payfast.co.za/eng/process");
+  } finally {
+    env.PAYFAST_MODE = "sandbox";
+  }
+});
 test("order status and payment require proof of the same guest checkout",async()=>{
   setup();
   const buy=async()=> (await (await order(request({customer,items}))).json()).order.reference;
