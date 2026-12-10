@@ -69,6 +69,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const reference = searchParams.get("reference");
   const acceptanceKey = "studio-accepted:" + reference;
   const cancelled = searchParams.get("payment") === "cancelled";
+  const DURABLE_PENDING_KEY = "studio-pending-order-reference";
+  if (reference) {
+    try { localStorage.setItem(DURABLE_PENDING_KEY, reference); }
+    catch { /* The order reference remains available in this URL. */ }
+  }
 
   function money(amount) {
     const numericAmount = Number(amount);
@@ -146,9 +151,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       paymentForm.submit();
 
     } catch (error) {
-      note.textContent = error.message;
-      retryButton.disabled = false;
-      retryButton.textContent = "Try payment again";
+      note.textContent = "We could not confirm the payment handoff outcome. It may already have reached PayFast. Do not retry. Refresh this order status and contact STUDIO for manual reconciliation if payment is not confirmed.";
+      retryButton.hidden = true;
+      retryButton.disabled = true;
     }
   }
 
@@ -193,6 +198,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         retryButton.hidden = true;
         if (getTabValue("studio-pending-order") === reference) removeTabValue("studio-pending-order");
+        try { localStorage.removeItem(DURABLE_PENDING_KEY); } catch { /* Best effort cleanup. */ }
         return;
       }
 
@@ -206,8 +212,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         intro.textContent =
           "Your order has been saved, but we have not yet verified payment.";
 
-        note.textContent =
-          "If you submitted payment, refresh this page to check its status. Only retry if you did not pay.";
+        note.textContent = order.paymentHandoffIssued
+          ? "A payment form has already been issued for this order. It may still be usable, even if you closed it. Do not retry or create another payment. Refresh this page to check for confirmation. If payment is not confirmed, contact STUDIO and provide the order reference for manual reconciliation."
+          : "Your order is saved but no payment form has been issued yet. Review your delivery details below before continuing.";
 
         reviewedDigest = order.deliveryReview?.digest;
         const needsReview = reviewedDigest !== getTabValue(acceptanceKey);
@@ -221,9 +228,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           description.textContent = value;
           deliveryDetails.append(term, description);
         }
-        retryButton.hidden = !reviewedDigest || needsReview;
+        retryButton.hidden = order.paymentHandoffIssued || !reviewedDigest || needsReview;
         retryButton.disabled = retryButton.hidden;
-        retryButton.textContent = "Try payment again";
+        retryButton.textContent = "Continue to payment";
         return;
       }
 
