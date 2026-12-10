@@ -146,7 +146,8 @@ test("PayFast hosted-payment signature follows documented field order and encodi
   const previousPassphrase = env.PAYFAST_PASSPHRASE;
   env.PAYFAST_PASSPHRASE = "test passphrase";
   try {
-    const created = await order(request({ customer, items }));
+    const signatureCustomer = { ...customer, name: "Test Customer" };
+    const created = await order(request({ customer: signatureCustomer, items }));
     const { reference, acceptedDigest } = (await created.json()).order;
     const response = await payment(request({ reference, acceptedDigest }));
     assert.equal(response.status, 200);
