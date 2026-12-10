@@ -103,7 +103,7 @@ The revision checks below supersede the earlier correction flow. Deployment and 
 - Cart edits and recovery share an origin-wide Web Lock. One localStorage write records both the remaining quantities and the reconciled order reference. Recovering the same order in a second browsing context cannot subtract quantities again. An interrupted cleanup can resume from the saved tab marker. A browser unable to persist a change reports it to the shopper.
 - The catalogue determines unit prices, surcharges and totals. The API limits integer quantities to 1–20 and rejects duplicate product/size lines. Payment creation reads the saved D1 total. The repository implements no coupon stacking, discount redemption, inventory counter or stock deduction; there is no redemption or inventory transaction to race.
 - A receipt reference previously permitted access to the order summary and the signed payment fields, including the customer's name and email. Guest status and payment creation now match both the reference and a checkout credential in a Secure, HttpOnly, host-only cookie. There is no customer account/list endpoint. Keep checkout keys secret: possession authorizes same-attempt recovery. The status response excludes customer contact and delivery fields.
-- The PayFast ITN route verifies the signature, source, merchant, provider response, currency, gross amount and COMPLETE status before an atomic pending-to-paid transition. Repeat notifications for the same transaction are acknowledged; a payment reference cannot settle another order. The two-minute handoff limit does not prove that a previous hosted payment failed.
+- The PayFast ITN route verifies the signature, source, merchant, provider response, currency, gross amount and COMPLETE status before an atomic pending-to-paid transition. Repeat notifications for the same transaction are acknowledged; a payment reference cannot settle another order. The one-time handoff claim does not prove that a previous hosted payment failed. Never clear it after a timeout or browser cancellation: an already-issued PayFast form may still be usable.
 - Deployment: apply migrations 0002, 0003 **and 0004_delivery_revision.sql** before deploying. Verify the delivery_revision column alongside the previous indexes and handoff column. Require HTTPS. Roll forward with compatible handlers; maintenance must block PATCH as well as POST to the order route. Do not serve older receipt/payment handlers that accept a reference without the checkout credential. A pre-upgrade tab retaining its secret attempt key can recover its cookie. A reference alone, an expired cookie (30 days), or a different browser requires assisted order recovery; verify the customer independently before providing assistance.
 
 
@@ -113,3 +113,13 @@ The revision checks below supersede the earlier correction flow. Deployment and 
 
 
 <!-- /coderabbit-ai-generated:v1 -->
+
+
+## Pending payment recovery follow-up
+
+- The order-status API returns a boolean indicating whether a PayFast handoff has already been issued. It does not expose the signed fields or the handoff timestamp.
+- Once a handoff is recorded, checkout and the order-confirmation page do not offer another payment attempt. The customer is told to refresh the order status and contact STUDIO for manual reconciliation if payment is not confirmed. Network failures and malformed handoff responses are treated as ambiguous; the browser must not assume that no form was issued.
+- The browser stores only the pending order reference in localStorage so the cart can link back to the order after the checkout tab is closed. This reference is not authorization. The order API continues to require the existing Secure, HttpOnly, host-only checkout cookie; never move that credential or signed PayFast fields into localStorage.
+- A paid order clears the browser's durable pending-order reference on the confirmation page or when recovered through checkout. The cart remains available independently of the pending-order status link.
+- The handoff claim remains permanent for that order, including after a long delay. Manual reconciliation is required before any operational decision about an unpaid pending order; do not reset the claim merely to make the retry button work.
+- Regression tests cover an interrupted/abandoned handoff, persistence of the pending state after a long delay, second-handoff rejection, and recovery of the unpaid order through the checkout cookie. Browser UI checks verify the durable reference link and non-retry messaging.
