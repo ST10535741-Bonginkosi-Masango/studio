@@ -50,6 +50,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const confirmButton = document.querySelector("#confirm-delivery");
   let reviewedDigest = null;
 
+  function getTabValue(key) {
+    try { return sessionStorage.getItem(key); }
+    catch { return null; }
+  }
+
+  function setTabValue(key, value) {
+    try { sessionStorage.setItem(key, value); return true; }
+    catch { return false; }
+  }
+
+  function removeTabValue(key) {
+    try { sessionStorage.removeItem(key); }
+    catch { /* Tab storage may be unavailable; the order remains on the server. */ }
+  }
+
   const searchParams = new URLSearchParams(location.search);
   const reference = searchParams.get("reference");
   const acceptanceKey = "studio-accepted:" + reference;
@@ -79,9 +94,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   async function retryPayment() {
-    let acceptedDigest = reviewedDigest;
-    try { acceptedDigest = sessionStorage.getItem(acceptanceKey) || reviewedDigest; }
-    catch { /* The reviewed digest remains available in memory for this page. */ }
+    const acceptedDigest = getTabValue(acceptanceKey) || reviewedDigest;
     if (!reference || !acceptedDigest || retryButton.hidden) return;
 
     retryButton.disabled = true;
@@ -100,7 +113,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       const result = await response.json();
 
       if (result.code === "delivery_review_required") {
-        sessionStorage.removeItem(acceptanceKey);
+        removeTabValue(acceptanceKey);
         await loadOrder();
         return;
       }
@@ -179,7 +192,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           "Your order is recorded as a pre-order and is awaiting print preparation.";
 
         retryButton.hidden = true;
-        if (sessionStorage.getItem("studio-pending-order") === reference) sessionStorage.removeItem("studio-pending-order");
+        if (getTabValue("studio-pending-order") === reference) removeTabValue("studio-pending-order");
         return;
       }
 
@@ -197,7 +210,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           "If you submitted payment, refresh this page to check its status. Only retry if you did not pay.";
 
         reviewedDigest = order.deliveryReview?.digest;
-        const needsReview = reviewedDigest !== sessionStorage.getItem(acceptanceKey);
+        const needsReview = reviewedDigest !== getTabValue(acceptanceKey);
         reviewSection.hidden = !reviewedDigest || !needsReview;
         deliveryDetails.replaceChildren();
         for (const [label, value] of order.deliveryReview?.details ?? []) {
@@ -231,9 +244,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   confirmButton.addEventListener("click", () => {
     if (reviewSection.hidden || !reviewedDigest) return;
-    try {
-      sessionStorage.setItem(acceptanceKey, reviewedDigest);
-    } catch {
+    if (!setTabValue(acceptanceKey, reviewedDigest)) {
       note.textContent = "Your confirmation could not be saved in this tab. You can continue now, but may need to review these details again after reloading.";
     }
     reviewSection.hidden = true;
