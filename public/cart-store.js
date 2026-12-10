@@ -25,7 +25,7 @@ window.studioCart = (() => {
       ...(Array.isArray(legacy?.reconciled) ? legacy.reconciled : []),
       ...(Array.isArray(current?.reconciled) ? current.reconciled : []),
     ].filter(ref => typeof ref === "string"))];
-    const legacyBaseline = Array.isArray(legacyItems) ? legacyItems.filter(validLine) : [];
+    const legacyBaseline = Array.isArray(legacyItems) ? legacyItems.filter(validLine).map(item => ({ ...item })) : [];
     const invalid = (rawCurrent !== null && (!Array.isArray(currentItems) || !Array.isArray(current?.reconciled) ||
       !Array.isArray(current?.legacyBaseline) || currentItems.some(item => !validLine(item)) ||
       current.reconciled.some(ref => typeof ref !== "string") || current.legacyBaseline.some(item => !validLine(item)))) ||
