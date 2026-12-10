@@ -26,7 +26,7 @@
 
 ## Live PayFast cutover
 
-- The deployed Worker must use `PAYFAST_MODE=live`; local development must explicitly override this with `PAYFAST_MODE=sandbox` in its untracked `.dev.vars` file.
+- The default `wrangler.jsonc` and local development remain in sandbox mode. The dedicated `wrangler.production.jsonc` sets `PAYFAST_MODE=live`; the explicit `npm run deploy:production` command builds and deploys that production configuration to the existing `studio` Worker.
 - Replace the Worker secrets `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, and `PAYFAST_PASSPHRASE` with the merchant's live-account values. Never put these values in Git, chat, or the Wrangler vars block.
 - Live checkout and ITN validation use PayFast's production endpoints. The ITN handler retains PayFast's published source-IP checks and verifies the signed notification with PayFast before recording a payment.
 - Do not run a real-money test transaction as a substitute for sandbox verification. PayFast states that live test transactions incur the normal agreed transaction fees, which are not refundable.
