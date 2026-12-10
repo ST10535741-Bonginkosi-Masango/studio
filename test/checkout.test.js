@@ -194,6 +194,26 @@ test("only a verified matching notification settles an order; references cannot 
 });
 
 
+test("live ITNs are validated against PayFast production before settlement", async t => {
+  const db = setup();
+  const created = await order(request({customer,items}));
+  const {reference} = (await created.json()).order;
+  t.mock.method(globalThis,"fetch",async url => {
+    assert.equal(url,"https://www.payfast.co.za/eng/query/validate");
+    return new Response("VALID");
+  });
+  env.PAYFAST_MODE = "live";
+  try {
+    const params = new URLSearchParams({m_payment_id:reference,pf_payment_id:"live-fixture-id",merchant_id:"fixture",amount_gross:"350.00",payment_status:"COMPLETE"});
+    params.set("signature",createHash("md5").update(params.toString()).digest("hex"));
+    const response = await itn({request:new Request(origin,{method:"POST",headers:{"CF-Connecting-IP":"197.97.145.145"},body:params})});
+    assert.equal(response.status,200);
+    assert.equal(db.prepare("SELECT payment_status FROM orders WHERE id=?").get(reference).payment_status,"paid");
+  } finally {
+    env.PAYFAST_MODE = "sandbox";
+  }
+});
+
 test("a definitive rejection retires the key and fences delayed valid submissions", async () => {
   const db = setup();
   const key = randomUUID();
