@@ -226,10 +226,10 @@ export async function POST({ request }) {
     const claim = await database.prepare(`
       UPDATE orders SET last_payment_handoff = unixepoch()
       WHERE id = ? AND payment_status = 'pending' AND request_digest IS ?
-        AND (last_payment_handoff IS NULL OR last_payment_handoff <= unixepoch() - 120)
+        AND last_payment_handoff IS NULL
     `).bind(reference, order.request_digest).run();
     if (claim.meta?.changes !== 1) {
-      return json({ error: "A payment may already be processing. Check your order status before retrying. If you have not paid, wait two minutes before trying again." }, 409);
+      return json({ error: "A payment handoff has already been issued for this order. Check your order status before attempting another payment, or contact STUDIO for assistance." }, 409);
     }
 
     return json({
