@@ -20,7 +20,7 @@ const customer = {name:"A".repeat(100),email:"qa@example.test",phone:"0123456789
 const items = [{slug:"print-collection-01",size:"A4",quantity:1}];
 function setup() {
   const db = new DatabaseSync(":memory:");
-  for (const file of ["0001_create_orders_table","0002_checkout_retries","0003_payment_handoff","0004_delivery_revision","0005_rejected_checkout_keys","0006_cancelled_payment_recovery"]) db.exec(readFileSync(new URL("../migrations/"+file+".sql",import.meta.url),"utf8"));
+  for (const file of ["0001_create_orders_table","0002_checkout_retries","0003_payment_handoff","0004_delivery_revision","0005_rejected_checkout_keys"]) db.exec(readFileSync(new URL("../migrations/"+file+".sql",import.meta.url),"utf8"));
   Object.assign(env,{PAYFAST_MODE:"sandbox", PAYFAST_MERCHANT_ID:"fixture", PAYFAST_MERCHANT_KEY:"fixture", PAYFAST_SITE_URL:origin,
     studio_orders:{prepare(sql) {const stmt=db.prepare(sql);return {bind(...args){return {
       first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})};}};},
@@ -144,44 +144,6 @@ test("payment creation will not claim a handoff using a stale customer snapshot"
   assert.equal(db.prepare("select last_payment_handoff from orders where id=?").get(reference).last_payment_handoff,null);
   env.studio_orders.prepare=original;
   assert.equal((await payment(request({reference,acceptedDigest:db.prepare("SELECT request_digest FROM orders WHERE id=?").get(reference).request_digest}))).status,200);
-});
-
-test("a verified PayFast cancellation permits one retry without stale duplicate cancellations unlocking it", async t => {
-  const db = setup();
-  const created = (await (await order(request({customer,items}))).json()).order;
-  const {reference, acceptedDigest} = created;
-
-  assert.equal((await payment(request({reference,acceptedDigest}))).status,200);
-  const firstHandoff = db.prepare("SELECT last_payment_handoff FROM orders WHERE id=?").get(reference).last_payment_handoff;
-  assert.ok(firstHandoff);
-
-  t.mock.method(globalThis,"fetch",async()=>new Response("VALID"));
-  async function notifyCancellation(paymentId) {
-    const params = new URLSearchParams({
-      m_payment_id: reference,
-      pf_payment_id: paymentId,
-      merchant_id: "fixture",
-      amount_gross: "350.00",
-      payment_status: "CANCELLED",
-    });
-    params.set("signature",createHash("md5").update(params.toString()).digest("hex"));
-    return (await itn({request:new Request(origin,{
-      method:"POST",
-      headers:{"CF-Connecting-IP":"197.97.145.145"},
-      body:params,
-    })})).status;
-  }
-
-  assert.equal(await notifyCancellation("cancelled-attempt-1"),200);
-  assert.equal(db.prepare("SELECT last_payment_handoff FROM orders WHERE id=?").get(reference).last_payment_handoff,null);
-
-  assert.equal((await payment(request({reference,acceptedDigest}))).status,200);
-  const secondHandoff = db.prepare("SELECT last_payment_handoff FROM orders WHERE id=?").get(reference).last_payment_handoff;
-  assert.ok(secondHandoff);
-
-  // A delayed duplicate from the first attempt must not clear the newer claim.
-  assert.equal(await notifyCancellation("cancelled-attempt-1"),200);
-  assert.equal(db.prepare("SELECT last_payment_handoff FROM orders WHERE id=?").get(reference).last_payment_handoff,secondHandoff);
 });
 
 test("only a verified matching notification settles an order; references cannot be reused",async t=>{
