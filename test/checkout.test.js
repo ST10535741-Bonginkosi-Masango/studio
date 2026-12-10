@@ -64,7 +64,9 @@ test("a lost creation response and changed-payload retry leave exactly one compl
   assert.equal((await payment(request({reference:ref,acceptedDigest:accepted}))).status,200);
   assert.equal((await payment(request({reference:ref,acceptedDigest:accepted}))).status,409);
   db.prepare("update orders set last_payment_handoff = unixepoch() - 121 where id = ?").run(ref);
-  assert.equal((await payment(request({reference:ref,acceptedDigest:accepted}))).status,200);
+  // An older signed PayFast form may still be usable after any retry delay.
+  // Never issue a second handoff for the same pending order.
+  assert.equal((await payment(request({reference:ref,acceptedDigest:accepted}))).status,409);
   assert.equal((await order(request({customer,items},key))).status,409);
   assert.equal(db.prepare("select delivery_address from orders where id=?").get(ref).delivery_address,corrected.address);
   for(const invalid of [{name:"a".repeat(101)},{email:"a".repeat(96)+"@b.test"}]) {
