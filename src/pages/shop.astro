@@ -1,16 +1,19 @@
 
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { shopProducts } from "../lib/shop-products.js";
 
-import { shopProducts as products } from "../lib/shop-products.js";
-
+const collections = [
+  { id: "photography", title: "Photography" },
+  { id: "double-exposure", title: "Double Exposure" }
+];
 ---
 
 <BaseLayout
   title="Shop | STUDIO."
   description="Shop fine art photography and carefully curated photographic prints."
 >
-  <section class="shop-page">
+  <div class="shop-page">
     <div class="shop-intro">
       <span class="eyebrow">The collection</span>
       <h1>Shop the prints</h1>
@@ -20,24 +23,25 @@ import { shopProducts as products } from "../lib/shop-products.js";
       </p>
     </div>
 
-    <div class="products">
-      {products.map((product) => (
-        <a class="product" href={`/product/${product.slug}/`}>
-          <div class="product-image">
-            <img
-              src={product.image}
-              alt={product.imageAlt}
-              loading="lazy"
-            />
-          </div>
+    {collections.map(({ id, title }) => (
+      <section class="shop-collection" aria-labelledby={id}>
+        <h2 id={id}>{title}</h2>
+        <div class="products">
+          {shopProducts.filter((product) => product.collection === id).map((product) => (
+            <a class="product" href={`/product/${product.slug}/`}>
+              <div class="product-image">
+                <img src={product.image} alt={product.imageAlt} loading="lazy" />
+              </div>
 
-          <h2>{product.name}</h2>
-          <p class="category">{product.category}</p>
-          <p class="price">From R{product.price.toFixed(2)}</p>
-        </a>
-      ))}
-    </div>
-  </section>
+              <h3>{product.name}</h3>
+              <p class="category">{product.category}</p>
+              <p class="price">From R{product.price.toFixed(2)}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
 </BaseLayout>
 
 <style>
@@ -60,6 +64,16 @@ import { shopProducts as products } from "../lib/shop-products.js";
     line-height: 1.8;
   }
 
+  .shop-collection + .shop-collection {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .shop-collection h2 {
+    margin: 0 0 1.5rem;
+  }
+
   .products {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -72,7 +86,7 @@ import { shopProducts as products } from "../lib/shop-products.js";
 
   .product-image {
     overflow: hidden;
-    background: #eae7df;
+    background: var(--panel);
   }
 
   .product-image img {
@@ -86,7 +100,7 @@ import { shopProducts as products } from "../lib/shop-products.js";
     transform: scale(1.04);
   }
 
-  .product h2 {
+  .product h3 {
     margin: 16px 0 5px;
     font-size: 1.5625rem;
   }
