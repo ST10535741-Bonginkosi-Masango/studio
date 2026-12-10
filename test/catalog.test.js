@@ -45,6 +45,19 @@ test("rejects quantities outside 1 to 20", () => {
   }
 });
 
+test("accepts a numeric string quantity and rejects duplicate product-size lines", () => {
+  const valid = calculateItems([
+    { slug: "print-collection-01", size: "A4", quantity: "2" },
+  ]);
+  assert.equal(valid.total, 700);
+
+  const duplicate = calculateItems([
+    { slug: "print-collection-01", size: "A4", quantity: 1 },
+    { slug: "print-collection-01", size: "A4", quantity: 1 },
+  ]);
+  assert.match(duplicate.error, /duplicate entries/);
+});
+
 test("rejects empty, oversized and malformed carts", () => {
   assert.ok(calculateItems([]).error);
   assert.ok(calculateItems(Array(21).fill({
