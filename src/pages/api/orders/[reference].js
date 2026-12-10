@@ -19,7 +19,7 @@ export async function GET({ params }) {
 
     if (
       typeof reference !== "string" ||
-      !/^[A-F0-9-]{36}$/i.test(reference)
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reference)
     ) {
       return json({ error: "Invalid order reference." }, 400);
     }

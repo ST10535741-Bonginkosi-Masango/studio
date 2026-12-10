@@ -52,7 +52,7 @@ const { product } = Astro.props;
 ---
 
 <BaseLayout title={`${product.name} | STUDIO.`} description={product.description}>
-  <main class="artwork-page">
+  <div class="artwork-page">
     <div class="breadcrumb">
       <a href="/">Home</a>
       <span>/</span>
@@ -121,7 +121,7 @@ const { product } = Astro.props;
       <h2>Continue exploring.</h2>
       <a href="/gallery/" class="back-link">RETURN TO THE GALLERY →</a>
     </section>
-  </main>
+  </div>
 </BaseLayout>
 
 <script define:vars={{ product }}>
@@ -142,7 +142,7 @@ const { product } = Astro.props;
   sizeSelect.addEventListener("change", updatePrice);
 
   document.querySelector("#add-to-cart").addEventListener("click", () => {
-    const quantity = Math.floor(Number(quantityInput.value));
+    const quantity = Number(quantityInput.value);
 
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
       message.textContent = "Please enter a quantity between 1 and 20.";
@@ -164,7 +164,14 @@ const { product } = Astro.props;
     );
 
     if (existing) {
-      existing.quantity = Number(existing.quantity) + quantity;
+      const nextQuantity = Number(existing.quantity) + quantity;
+
+      if (!Number.isInteger(Number(existing.quantity)) || nextQuantity > 20) {
+        message.textContent = "Maximum quantity is 20 for each print size. Please reduce the quantity in your cart first.";
+        return;
+      }
+
+      existing.quantity = nextQuantity;
       existing.price = selectedPrice();
     } else {
       cart.push({

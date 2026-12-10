@@ -3,8 +3,8 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
-<BaseLayout>
-  <main class="checkout-page">
+<BaseLayout title="Checkout | STUDIO." description="Enter your delivery details and review your photographic print order.">
+  <div class="checkout-page">
     <section class="checkout-heading">
       <p class="eyebrow">STUDIO. / YOUR ORDER</p>
       <h1>Complete your pre-order.</h1>
@@ -104,10 +104,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           <strong id="order-total">R0.00</strong>
         </div>
 
+        <p class="delivery-note">
+          Delivery arrangements and any delivery fee are confirmed separately.
+          The total shown here covers the photographic prints only.
+        </p>
+
         <a href="/cart/">Return to cart</a>
       </aside>
     </div>
-  </main>
+  </div>
 </BaseLayout>
 
 <script>
@@ -441,6 +446,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 </script>
 
 <style>
+  .delivery-note {
+    margin: 18px 0;
+    color: #777;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
   .checkout-page {
     max-width: 1180px;
     margin: 0 auto;
