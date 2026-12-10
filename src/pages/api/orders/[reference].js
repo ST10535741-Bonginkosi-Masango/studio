@@ -1,3 +1,4 @@
+import { orderCredential } from "../../../lib/order-access.js";
 
 import { env } from "cloudflare:workers";
 
@@ -13,7 +14,7 @@ function json(data, status = 200) {
   });
 }
 
-export async function GET({ params }) {
+export async function GET({ request, params }) {
   try {
     const reference = params.reference;
 
@@ -38,9 +39,9 @@ export async function GET({ params }) {
         payment_status,
         fulfilment_status
       FROM orders
-      WHERE id = ?
+      WHERE id = ? AND checkout_key = ?
       LIMIT 1
-    `).bind(reference).first();
+    `).bind(reference, orderCredential(request, reference)).first();
 
     if (!order) {
       return json({ error: "Order not found." }, 404);

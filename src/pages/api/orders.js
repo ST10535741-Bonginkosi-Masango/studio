@@ -1,3 +1,4 @@
+import { grantOrder } from "../../lib/order-access.js";
 import { createHash } from "node:crypto";
 import { calculateItems } from "../../lib/catalog.js";
 
@@ -78,9 +79,9 @@ function digest(customer, items) {
   return createHash("sha256").update(JSON.stringify({ customer, items })).digest("hex");
 }
 
-async function recoverOrder(database, key, customer, requestedItems) {
-  const existing = await database.prepare(`
-    SELECT id, request_digest, total_amount, currency, payment_status, fulfilment_status
+async function recoverOrder(database, key, customer, requestedItems, revision = null) {
+  let existing = await database.prepare(`
+    SELECT id, request_digest, delivery_revision, last_payment_handoff, total_amount, currency, payment_status, fulfilment_status
     FROM orders WHERE checkout_key = ?
   `).bind(key).first();
   if (!existing) return null;
@@ -97,28 +98,36 @@ async function recoverOrder(database, key, customer, requestedItems) {
 
   const nextDigest = digest(customer, items);
   if (existing.request_digest !== nextDigest) {
+    if (revision === null && existing.payment_status === "pending" && existing.last_payment_handoff === null) {
+      return json({ error: "Your entered delivery details differ from the saved order. Review the form and confirm to replace the saved details.", revision: existing.delivery_revision }, 409);
+    }
+    if (revision === null) return json({ error: "Your saved order can no longer be edited. Your draft has been kept. Contact STUDIO before paying." }, 409);
     // A previously issued PayFast form can still be used after the retry
     // delay. Never change delivery details after a form has been issued.
     const update = await database.prepare(`
       UPDATE orders SET customer_name = ?, customer_email = ?, customer_phone = ?,
         delivery_address = ?, delivery_suburb = ?, delivery_city = ?, delivery_province = ?,
-        delivery_postal_code = ?, customer_notes = ?, request_digest = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ? AND payment_status = 'pending' AND last_payment_handoff IS NULL AND request_digest = ?
+        delivery_postal_code = ?, customer_notes = ?, request_digest = ?, delivery_revision = delivery_revision + 1, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND payment_status = 'pending' AND last_payment_handoff IS NULL AND delivery_revision = ?
     `).bind(customer.name, customer.email, customer.phone, customer.address, customer.suburb,
       customer.city, customer.province, customer.postalCode, customer.notes, nextDigest,
-      existing.id, existing.request_digest).run();
+      existing.id, revision).run();
     if (update.meta?.changes !== 1) {
-      return json({ error: "We could not update your saved order. Your changes have been kept in this tab. Contact STUDIO before paying or retrying payment." }, 409);
+      existing = await database.prepare("SELECT id, request_digest, total_amount, currency, payment_status, fulfilment_status FROM orders WHERE checkout_key = ?").bind(key).first();
+      if (!existing || existing.request_digest !== nextDigest) return json({ error: "We could not update your saved order. Your changes have been kept in this tab. Contact STUDIO before paying or retrying payment." }, 409);
     }
   }
 
-  return json({ success: true, order: {
+  return grantOrder(json({ success: true, order: {
     reference: existing.id, total: existing.total_amount, items, currency: existing.currency,
     paymentStatus: existing.payment_status, fulfilmentStatus: existing.fulfilment_status,
-  } });
+  } }), existing.id, key);
 }
 
-export async function POST({ request }) {
+export const POST = handle;
+export const PATCH = handle;
+
+async function handle({ request }) {
   try {
     const origin = request.headers.get("origin");
     const requestOrigin = new URL(request.url).origin;
@@ -176,13 +185,20 @@ export async function POST({ request }) {
       return json({ error: "Order service unavailable." }, 503);
     }
 
-    const key = request.headers.get("Idempotency-Key");
+    const correcting = request.method === "PATCH";
+    const revisionHeader = request.headers.get("If-Match");
+    if (correcting && (!/^"\d{1,12}"$/.test(revisionHeader || "") || !request.headers.has("Idempotency-Key"))) {
+      return json({error: "A checkout key and saved delivery version are required."}, 400);
+    }
+    const revision = correcting ? Number(revisionHeader.slice(1, -1)) : null;
+    const key = request.headers.get("Idempotency-Key") ?? crypto.randomUUID();
     if (key !== null && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key)) {
       return json({ error: "Invalid checkout key." }, 400);
     }
     if (key) {
-      const recovered = await recoverOrder(database, key, customer, body.items);
+      const recovered = await recoverOrder(database, key, customer, body.items, revision);
       if (recovered) return recovered;
+      if (correcting) return json({error: "Saved order not found."}, 404);
     }
 
     const calculation = calculateItems(body.items);
@@ -267,7 +283,7 @@ export async function POST({ request }) {
       return recovered;
     }
 
-    return json({
+    return grantOrder(json({
       success: true,
       order: {
         reference,
@@ -277,7 +293,7 @@ export async function POST({ request }) {
         paymentStatus: "pending",
         fulfilmentStatus: "awaiting_payment",
       },
-    }, 201);
+    }, 201), reference, key);
 
   } catch (error) {
     console.error("Order creation error:", error);

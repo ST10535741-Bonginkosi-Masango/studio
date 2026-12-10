@@ -154,6 +154,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   let cart = [];
   let pendingOrder = false;
+  let deliveryRevision = null;
 
   function money(value) {
     return new Intl.NumberFormat("en-ZA", {
@@ -164,11 +165,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   function getCart() {
     try {
-      const saved = JSON.parse(
-        localStorage.getItem(CART_KEY) || "[]"
-      );
-
-      return Array.isArray(saved) ? saved : [];
+      return window.studioCart.read().items;
     } catch {
       return [];
     }
@@ -235,20 +232,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     });
   }
 
-  function reconcileCart(items) {
-    const purchased = new Map(items.map(item => [`${item.slug}:${item.size}`, item.quantity]));
-    const remaining = getCart().flatMap(item => {
-      const key = `${item?.slug}:${item?.size}`;
-      const count = purchased.get(key);
-      if (!count || !Number.isInteger(Number(item.quantity))) return [item];
-      purchased.set(key, Math.max(0, count - Number(item.quantity)));
-      const quantity = Number(item.quantity) - count;
-      return quantity > 0 ? [{ ...item, quantity }] : [];
-    });
-    if (remaining.length) localStorage.setItem(CART_KEY, JSON.stringify(remaining));
-    else localStorage.removeItem(CART_KEY);
-  }
-
   function renderCart() {
     const attempt = getAttempt();
     cart = attempt?.items ?? getCart();
@@ -302,6 +285,18 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     submitButton.textContent = "Retry payment";
   }
 
+  const CART_DUE = "studio-cart-reconciliation";
+  async function finishCart(order) {
+    if (sessionStorage.getItem(CART_DUE) !== order.reference) return;
+    try {
+      await window.studioCart.reconcile(order.reference, order.items);
+      sessionStorage.removeItem(CART_DUE);
+    } catch {
+      document.querySelector("#cart-recovery-note").textContent =
+        "Your order is saved. Check your cart before placing another order; this browser could not update it.";
+    }
+  }
+
   async function loadPendingOrder() {
     const reference = sessionStorage.getItem(PENDING_KEY);
 
@@ -317,9 +312,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       );
 
       if (response.status === 404) {
-        sessionStorage.removeItem(PENDING_KEY);
-        errorElement.textContent = "Your saved order was not found. Please review your cart.";
-        renderCart();
+        errorElement.textContent = "Your saved order is unavailable in this browser. Contact STUDIO with your reference before starting another checkout: " + reference;
+        submitButton.disabled = true;
+        submitButton.textContent = "Payment unavailable";
         return;
       }
       const order = await response.json();
@@ -328,6 +323,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         throw new Error(order.error || "Could not retrieve your order.");
       }
 
+      await finishCart(order);
       if (order.paymentStatus === "paid") {
         sessionStorage.removeItem(PENDING_KEY);
 
@@ -464,10 +460,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         sessionStorage.setItem(ATTEMPT, JSON.stringify({ key, items }));
         customerFields.inert = true;
         const orderResponse = await fetch("/api/orders", {
-          method: "POST",
+          method: deliveryRevision === null ? "POST" : "PATCH",
           signal: AbortSignal.timeout(15000),
           headers: {
             "Idempotency-Key": key,
+            ...(deliveryRevision === null ? {} : { "If-Match": `"${deliveryRevision}"` }),
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ customer, items }),
@@ -475,6 +472,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         const orderResult = await orderResponse.json();
 
+        deliveryRevision = orderResponse.status === 409 && Number.isSafeInteger(orderResult.revision)
+          ? orderResult.revision : null;
         if (!orderResponse.ok || !orderResult.success) {
           throw new Error(
             orderResult.error || "Could not create your order."
@@ -483,16 +482,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         reference = orderResult.order.reference;
 
+        sessionStorage.setItem(CART_DUE, reference);
         sessionStorage.setItem(PENDING_KEY, reference);
         sessionStorage.removeItem(ATTEMPT);
         sessionStorage.removeItem(DRAFT);
         form.reset();
-        try {
-          reconcileCart(orderResult.order.items);
-        } catch {
-          document.querySelector("#cart-recovery-note").textContent =
-            "We saved your order but could not update this browser’s cart. Review your cart before placing another order.";
-        }
+        await finishCart(orderResult.order);
         if (orderResult.order.paymentStatus !== "pending") {
           location.assign("/order-confirmation/?reference=" + encodeURIComponent(reference));
           return;
@@ -514,7 +509,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       submitButton.disabled = false;
       submitButton.textContent = pendingOrder
         ? "Retry payment"
-        : "Recover saved order";
+        : deliveryRevision === null ? "Recover saved order" : "Confirm delivery changes";
     } finally {
       customerFields.inert = false;
     }

@@ -1,0 +1,1 @@
+ALTER TABLE orders ADD COLUMN delivery_revision INTEGER NOT NULL DEFAULT 0;

@@ -55,7 +55,25 @@ No real transaction, hosted sandbox payment, or externally delivered ITN was per
 
 Follow-up checks: 13 tests passed, the production build passed, local D1 applied or confirmed both migrations and recovered a corrected order under its original reference, and the Chromium checks passed. The dependency files are unchanged from the previous audit.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c36b79bdec4f98392eabbef0705a76ccc1ca19122a7cad62d3b2854b56dcf66d -->
+
 Hosted PayFast behavior, physical-device rotation, and production migration checks remain unverified.
+
+## Checkout security and concurrency follow-up
+
+This section supersedes the earlier correction and deployment instructions.
+
+- Order creation and its unique-key conflict path are now read-only on replay. A differing delivery draft gets a conflict and remains editable. On explicit confirmation the browser sends PATCH with the checkout key and the observed delivery revision. D1 increments that revision atomically only before the first handoff. An identical concurrent correction returns the saved result; a different stale correction cannot overwrite it.
+- Cart edits and recovery share an origin-wide Web Lock. One localStorage write records both the remaining quantities and the reconciled order reference. Recovering the same order in a second browsing context cannot subtract quantities again. An interrupted cleanup can resume from the saved tab marker. A browser unable to persist a change reports it to the shopper.
+- The catalogue determines unit prices, surcharges and totals. The API limits integer quantities to 1–20 and rejects duplicate product/size lines. Payment creation reads the saved D1 total. The repository implements no coupon stacking, discount redemption, inventory counter or stock deduction; there is no redemption or inventory transaction to race.
+- A receipt reference previously permitted access to the order summary and the signed payment fields, including the customer's name and email. Guest status and payment creation now match both the reference and a checkout credential in a Secure, HttpOnly, host-only cookie. There is no customer account/list endpoint. Keep checkout keys secret: possession authorizes same-attempt recovery. The status response excludes customer contact and delivery fields.
+- The sandbox ITN route still verifies the signature, source, merchant, provider response, currency, gross amount and COMPLETE status before an atomic pending-to-paid transition. Repeat notifications for the same transaction are acknowledged; a payment reference cannot settle another order. The two-minute handoff limit does not prove that a previous hosted payment failed.
+- Deployment: apply migrations 0002, 0003 **and 0004_delivery_revision.sql** before deploying. Verify the delivery_revision column alongside the previous indexes and handoff column. Require HTTPS. Roll forward with compatible handlers; maintenance must block PATCH as well as POST to the order route. Do not serve older receipt/payment handlers that accept a reference without the checkout credential. A pre-upgrade tab retaining its secret attempt key can recover its cookie. A reference alone, an expired cookie (30 days), or a different browser requires assisted order recovery; verify the customer independently before providing assistance.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

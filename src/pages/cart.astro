@@ -46,7 +46,7 @@ const sizePrices = SIZE_SURCHARGES;
 
   function readCart() {
     try {
-      const value = JSON.parse(localStorage.getItem(KEY) || "[]");
+      const value = window.studioCart.read().items;
       if (!Array.isArray(value)) return [];
       return value.filter((item) =>
         item && typeof item.slug === "string" &&
@@ -64,9 +64,14 @@ const sizePrices = SIZE_SURCHARGES;
     }
   }
 
-  function saveCart(cart) {
+  async function editCart(item, delta) {
     try {
-      localStorage.setItem(KEY, JSON.stringify(cart));
+      await window.studioCart.update(state => {
+        const index = state.items.findIndex(line => line?.slug === item.slug && line.size === item.size);
+        if (index < 0) return false;
+        if (delta === 0) state.items.splice(index, 1);
+        else state.items[index].quantity = Math.max(1, Math.min(20, Number(state.items[index].quantity) + delta));
+      });
       errorElement.textContent = "";
       render();
     } catch {
@@ -112,11 +117,7 @@ const sizePrices = SIZE_SURCHARGES;
       minus.textContent = "−";
       minus.disabled = item.quantity <= 1;
       minus.setAttribute("aria-label", "Decrease quantity for " + product.name);
-      minus.addEventListener("click", () => {
-        const updated = readCart();
-        updated[index].quantity = Math.max(1, updated[index].quantity - 1);
-        saveCart(updated);
-      });
+      minus.addEventListener("click", () => editCart(item, -1));
 
       const count = document.createElement("span");
       count.textContent = String(item.quantity);
@@ -125,25 +126,13 @@ const sizePrices = SIZE_SURCHARGES;
       plus.textContent = "+";
       plus.disabled = item.quantity >= 20;
       plus.setAttribute("aria-label", "Increase quantity for " + product.name);
-      plus.addEventListener("click", () => {
-        const updated = readCart();
-        if (updated[index].quantity >= 20) {
-          errorElement.textContent = "Maximum quantity is 20 per product and size.";
-          return;
-        }
-        updated[index].quantity += 1;
-        saveCart(updated);
-      });
+      plus.addEventListener("click", () => editCart(item, 1));
 
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "remove";
       remove.textContent = "Remove";
-      remove.addEventListener("click", () => {
-        const updated = readCart();
-        updated.splice(index, 1);
-        saveCart(updated);
-      });
+      remove.addEventListener("click", () => editCart(item, 0));
 
       controls.append(minus, count, plus, remove);
       details.append(heading, meta, price, controls);

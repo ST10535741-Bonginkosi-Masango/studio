@@ -49,7 +49,8 @@ try:
         if (url === "/api/orders") {
           keys.push(opts.headers["Idempotency-Key"]);
           if (keys.length === 1) throw Error("interrupted");
-          if (keys.length === 2) return Response.json({error:"Saved order conflict",reference:"synthetic"}, {status:409});
+          if (keys.length === 2) return Response.json({error:"Saved order conflict",revision:0}, {status:409});
+          if (opts.method !== "PATCH" || opts.headers["If-Match"] !== '"0"') throw Error("Missing version");
           if (JSON.parse(opts.body).customer.address !== "Corrected address") throw Error("Address lost");
           return Response.json({success:true,order:{reference:"synthetic",paymentStatus:"pending",total:350,
             items:[{slug:"print-collection-01",name:"Golden Hour",size:"A4",quantity:1,lineTotal:350}]}}, {status:200});
@@ -73,9 +74,21 @@ try:
     assert js("""keys.length === 3 && keys[0] && keys.every(key => key === keys[0])
         && paymentCalls === 0 && !sessionStorage.getItem("studio-checkout-draft")
         && document.querySelector("#customer-fields").hidden
-        && JSON.parse(localStorage.getItem("studio-cart")).map(item => item.quantity).join() === "2,1" """)
+        && window.studioCart.read().items.map(item => item.quantity).join() === "2,1" """)
     js('document.querySelector("#checkout-form").requestSubmit(); true')
     browser("wait", "--text", "sandbox unavailable")
+    # New browsing context shares the cart but has a separate JS runtime.
+    assert js("""(async () => {
+        const frame=document.createElement("iframe");
+        frame.src="/shop/";
+        await new Promise(resolve => { frame.onload=resolve; document.body.append(frame); });
+        const peer=frame.contentWindow.studioCart;
+        const bought=[{slug:"print-collection-01",size:"A4",quantity:1}];
+        await peer.reconcile("synthetic",bought);
+        await Promise.all([peer.reconcile("second",bought), studioCart.reconcile("second",bought)]);
+        frame.remove();
+        return studioCart.read().items.map(i=>i.quantity).join() === "1,1";
+    })()""")
     # An unavailable saved order must never open a fresh submission.
     js('sessionStorage.setItem("studio-pending-order", crypto.randomUUID()); true')
     # Keep the local page available while forcing its lookup to fail.

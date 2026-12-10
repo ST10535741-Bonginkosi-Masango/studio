@@ -11,7 +11,8 @@ registerHooks({resolve(specifier, context, next) {
   return next(specifier, context);
 }});
 const {env} = await import("cloudflare:workers");
-const {POST: order} = await import("../src/pages/api/orders.js");
+const {GET: lookup} = await import("../src/pages/api/orders/[reference].js");
+const {POST: createOrder, PATCH: correct} = await import("../src/pages/api/orders.js");
 const {POST: itn} = await import("../src/pages/api/payments/itn.js");
 const {POST: payment} = await import("../src/pages/api/payments/create.js");
 const origin = "https://store.example";
@@ -19,15 +20,24 @@ const customer = {name:"A".repeat(100),email:"qa@example.test",phone:"0123456789
 const items = [{slug:"print-collection-01",size:"A4",quantity:1}];
 function setup() {
   const db = new DatabaseSync(":memory:");
-  for (const file of ["0001_create_orders_table","0002_checkout_retries","0003_payment_handoff"]) db.exec(readFileSync(new URL("../migrations/"+file+".sql",import.meta.url),"utf8"));
+  for (const file of ["0001_create_orders_table","0002_checkout_retries","0003_payment_handoff","0004_delivery_revision"]) db.exec(readFileSync(new URL("../migrations/"+file+".sql",import.meta.url),"utf8"));
   Object.assign(env,{PAYFAST_MODE:"sandbox", PAYFAST_MERCHANT_ID:"fixture", PAYFAST_MERCHANT_KEY:"fixture", PAYFAST_SITE_URL:origin,
     studio_orders:{prepare(sql) {const stmt=db.prepare(sql);return {bind(...args){return {
       first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})};}};},
     batch(statements){db.exec("BEGIN");try {statements.forEach(s=>s.run());db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}}}});
   return db;
 }
-function request(body,key=randomUUID()) {
-  return {request:new Request(origin,{method:"POST",headers:{origin,"Content-Type":"application/json","Idempotency-Key":key},body:JSON.stringify(body)})};
+const cookies=new Map();
+async function order(context) {
+  const response=await createOrder(context);
+  if(response.ok) {
+    const {order}=await response.clone().json();
+    cookies.set(order.reference,response.headers.get("set-cookie").split(";")[0]);
+  }
+  return response;
+}
+function request(body,key=randomUUID(),extra={},method="POST") {
+  return {request:new Request(origin,{method,headers:{origin,"Content-Type":"application/json","Idempotency-Key":key,cookie:cookies.get(body.reference)||"",...extra},body:JSON.stringify(body)})};
 }
 test("a lost creation response and changed-payload retry leave exactly one complete order",async()=>{
   const db=setup(), key=randomUUID();
@@ -37,7 +47,14 @@ test("a lost creation response and changed-payload retry leave exactly one compl
   const retry=await order(request({customer,items},key));
   assert.equal((await retry.json()).order.reference,ref);
   const corrected = {...customer,address:"Corrected address"};
-  assert.equal((await order(request({customer:corrected,items},key))).status,200);
+  const conflict=await order(request({customer:corrected,items},key));
+  assert.equal(conflict.status,409);
+  const version=(await conflict.json()).revision;
+  const amend=(details)=>correct(request({customer:details,items},key,{"If-Match":JSON.stringify(String(version))},"PATCH"));
+  const updates=await Promise.all([amend(corrected),amend(corrected)]);
+  assert.deepEqual(updates.map(r=>r.status),[200,200]);
+  assert.equal((await order(request({customer,items},key))).status,409);
+  assert.equal((await amend(customer)).status,409);
   assert.equal(db.prepare("select delivery_address from orders where id=?").get(ref).delivery_address,corrected.address);
   assert.equal((await order(request({customer:corrected,items:[{...items[0],quantity:2}]},key))).status,409);
   assert.equal(db.prepare("select count(*) as n from order_items").get().n,1);
@@ -52,12 +69,27 @@ test("a lost creation response and changed-payload retry leave exactly one compl
     assert.equal((await order(request({customer:{...customer,...invalid},items}))).status,400);
   }
 });
+test("order status and payment require proof of the same guest checkout",async()=>{
+  setup();
+  const buy=async()=> (await (await order(request({customer,items}))).json()).order.reference;
+  const ref=await buy(), other=await buy();
+  for(const cookie of ["",cookies.get(other)]) {
+    const context=request({reference:ref},undefined,{cookie});
+    assert.equal((await lookup({...context,params:{reference:ref}})).status,404);
+    assert.equal((await payment(context)).status,404);
+  }
+  const context=request({reference:ref});
+  const view=await lookup({...context,params:{reference:ref}});
+  assert.equal(view.status,200);
+  assert.ok(!(await view.text()).includes(customer.email));
+  assert.equal((await payment(context)).status,200);
+});
 test("recovery returns the saved snapshot even when a print is removed or repriced",async()=>{
   const db=setup();
   for (const slug of ["print-collection-01", "retired-print"]) {
     const reference=randomUUID(), key=randomUUID();
     const saved=[{slug,name:"Old print",size:"A4",quantity:1,unitPrice:225,lineTotal:225}];
-    const requestDigest=createHash("sha256").update(JSON.stringify({customer,items:saved})).digest("hex");
+    const requestDigest=createHash("sha256").update(JSON.stringify({customer:{...customer,notes:""},items:saved})).digest("hex");
     db.prepare(`insert into orders (id, checkout_key, request_digest, customer_name, customer_email,
       customer_phone, delivery_address, delivery_suburb, delivery_city, delivery_province,
       delivery_postal_code, total_amount) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)

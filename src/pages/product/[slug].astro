@@ -141,7 +141,7 @@ const { product } = Astro.props;
 
   sizeSelect.addEventListener("change", updatePrice);
 
-  document.querySelector("#add-to-cart").addEventListener("click", () => {
+  document.querySelector("#add-to-cart").addEventListener("click", async () => {
     const quantity = Number(quantityInput.value);
 
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
@@ -149,44 +149,38 @@ const { product } = Astro.props;
       return;
     }
 
-    let cart = [];
-
     try {
-      const stored = JSON.parse(localStorage.getItem("studio-cart") || "[]");
-      if (Array.isArray(stored)) cart = stored;
-    } catch {
-      cart = [];
-    }
+      await window.studioCart.update(({ items: cart }) => {
+        const size = sizeSelect.value;
+        const existing = cart.find(
+          item => item.slug === product.slug && item.size === size
+        );
 
-    const size = sizeSelect.value;
-    const existing = cart.find(
-      item => item.slug === product.slug && item.size === size
-    );
+        if (existing) {
+          const nextQuantity = Number(existing.quantity) + quantity;
 
-    if (existing) {
-      const nextQuantity = Number(existing.quantity) + quantity;
+          if (!Number.isInteger(Number(existing.quantity)) || nextQuantity > 20) {
+            throw new RangeError("Maximum quantity is 20 for each print size. Please reduce the quantity in your cart first.");
+          }
 
-      if (!Number.isInteger(Number(existing.quantity)) || nextQuantity > 20) {
-        message.textContent = "Maximum quantity is 20 for each print size. Please reduce the quantity in your cart first.";
-        return;
-      }
+          existing.quantity = nextQuantity;
+          existing.price = selectedPrice();
+        } else {
+          cart.push({
+            slug: product.slug,
+            name: product.name,
+            image: product.image,
+            size,
+            price: selectedPrice(),
+            quantity
+          });
+        }
 
-      existing.quantity = nextQuantity;
-      existing.price = selectedPrice();
-    } else {
-      cart.push({
-        slug: product.slug,
-        name: product.name,
-        image: product.image,
-        size,
-        price: selectedPrice(),
-        quantity
       });
+    } catch (error) {
+      message.textContent = error instanceof RangeError ? error.message : "Your cart could not be saved in this browser.";
+      return;
     }
-
-    try { localStorage.setItem("studio-cart", JSON.stringify(cart)); }
-    catch { message.textContent = "Your cart could not be saved in this browser."; return; }
-
     message.textContent = "Added to your cart successfully.";
   });
 
