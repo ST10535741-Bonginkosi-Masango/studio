@@ -390,7 +390,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       throw new Error("We could not confirm whether the payment handoff was completed. It may already have reached PayFast. Do not retry. Check your order status and contact STUDIO for manual reconciliation if payment is not confirmed.");
     }
 
-    const result = await response.json();
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error("The payment handoff response could not be confirmed. It may already have reached PayFast. Do not retry; check order status and contact STUDIO for manual reconciliation if payment is not confirmed.");
+    }
     if (result.code === "delivery_review_required") {
       sessionStorage.removeItem("studio-accepted:" + reference);
       location.assign("/order-confirmation/?reference=" + encodeURIComponent(reference));
@@ -408,7 +413,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       "https://sandbox.payfast.co.za/eng/process",
       "https://www.payfast.co.za/eng/process",
     ].includes(result.action)) {
-      throw new Error("Unexpected payment destination.");
+      throw new Error("The payment handoff returned an unexpected destination. Do not retry; check order status and contact STUDIO for manual reconciliation.");
     }
 
     const paymentForm = document.createElement("form");
