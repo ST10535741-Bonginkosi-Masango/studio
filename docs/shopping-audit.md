@@ -24,6 +24,14 @@
 - Regression coverage: test/checkout.test.js runs the actual route handlers on transactional SQLite with synthetic merchant data and an isolated validation response. scripts/check-shopping.py exercises the shared Chromium browser against a local dev server and a clean test profile.
 - npm test: 11 passed. npm run build: passed. npm audit --audit-level=high: zero known vulnerabilities reported. Local D1 migrations and python scripts/check-shopping.py passed.
 
+## Live PayFast cutover
+
+- The deployed Worker must use `PAYFAST_MODE=live`; local development must explicitly override this with `PAYFAST_MODE=sandbox` in its untracked `.dev.vars` file.
+- Replace the Worker secrets `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, and `PAYFAST_PASSPHRASE` with the merchant's live-account values. Never put these values in Git, chat, or the Wrangler vars block.
+- Live checkout and ITN validation use PayFast's production endpoints. The ITN handler retains PayFast's published source-IP checks and verifies the signed notification with PayFast before recording a payment.
+- Do not run a real-money test transaction as a substitute for sandbox verification. PayFast states that live test transactions incur the normal agreed transaction fees, which are not refundable.
+- Before enabling customer traffic, the merchant account owner must confirm the live credentials and account readiness. A successful CI run is not evidence that the merchant credentials or externally delivered ITNs work.
+
 ## Before deployment
 
 Apply both D1 migrations before serving the new routes. If existing rows share a non-null payment reference, the unique-index migration will fail intentionally. Reconcile those rows against merchant records before proceeding; do not delete payment evidence or disable uniqueness.
