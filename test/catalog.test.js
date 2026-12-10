@@ -37,7 +37,7 @@ test("rejects unknown products and print sizes", () => {
 });
 
 test("rejects quantities outside 1 to 20", () => {
-  for (const quantity of [0, -1, 1.5, 21, NaN]) {
+  for (const quantity of [0, -1, 1.5, 21, NaN, true, false, null, "", {}]) {
     assert.match(
       calculateItems([{ slug: "print-collection-01", size: "A4", quantity }]).error,
       /between 1 and 20/
