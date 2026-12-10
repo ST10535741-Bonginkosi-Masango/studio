@@ -37,6 +37,7 @@ export async function GET({ request, params }) {
         total_amount,
         currency,
         payment_status,
+        last_payment_handoff,
         request_digest,
         customer_name, customer_email, customer_phone, customer_notes,
         delivery_address, delivery_suburb, delivery_city, delivery_province, delivery_postal_code,
@@ -77,6 +78,7 @@ export async function GET({ request, params }) {
       total: order.total_amount,
       currency: order.currency,
       paymentStatus: order.payment_status,
+      paymentHandoffIssued: order.last_payment_handoff !== null,
       fulfilmentStatus: order.fulfilment_status,
       items,
       ...(order.payment_status === "pending" && new URL(request.url).searchParams.get("review") === "delivery" ? {
