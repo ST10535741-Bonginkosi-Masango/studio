@@ -163,6 +163,11 @@ const { product } = Astro.props;
       item => item.slug === product.slug && item.size === size
     );
 
+    if (existing && Number(existing.quantity) + quantity > 20) {
+      message.textContent = "A maximum of 20 copies of each print size can be added.";
+      return;
+    }
+
     if (existing) {
       existing.quantity = Number(existing.quantity) + quantity;
       existing.price = selectedPrice();
