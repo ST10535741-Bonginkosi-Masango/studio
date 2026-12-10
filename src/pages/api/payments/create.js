@@ -28,12 +28,56 @@ function phpEncode(value) {
     .replace(/%20/g, "+");
 }
 
+// PayFast hosted-payment signatures use the documented attribute order,
+// not alphabetical order. Keep this allowlist explicit so adding a form field
+// cannot silently change the signature or sign an unsupported field.
+const SIGNATURE_FIELD_ORDER = [
+  "merchant_id",
+  "merchant_key",
+  "return_url",
+  "cancel_url",
+  "notify_url",
+  "notify_method",
+  "name_first",
+  "name_last",
+  "email_address",
+  "cell_number",
+  "m_payment_id",
+  "amount",
+  "item_name",
+  "item_description",
+  "custom_int1",
+  "custom_int2",
+  "custom_int3",
+  "custom_int4",
+  "custom_int5",
+  "custom_str1",
+  "custom_str2",
+  "custom_str3",
+  "custom_str4",
+  "custom_str5",
+  "email_confirmation",
+  "confirmation_address",
+  "currency",
+  "payment_method",
+  "subscription_type",
+  "billing_date",
+  "recurring_amount",
+  "frequency",
+  "cycles",
+  "subscription_notify_email",
+  "subscription_notify_webhook",
+  "subscription_notify_buyer",
+];
+
 function createSignature(fields, passphrase) {
-  const parts = Object.entries(fields)
-    .filter(([, value]) => value !== "")
+  const parts = SIGNATURE_FIELD_ORDER
+    .filter((key) => Object.hasOwn(fields, key))
+    .map((key) => [key, fields[key]])
+    .filter(([, value]) => value !== "" && value !== null && value !== undefined)
     .map(([key, value]) => `${key}=${phpEncode(value)}`);
 
-  if (passphrase) {
+  if (passphrase !== null && passphrase !== undefined && passphrase !== "") {
     parts.push(`passphrase=${phpEncode(passphrase)}`);
   }
 
@@ -97,7 +141,9 @@ export async function POST({ request }) {
 
     const merchantId = String(env.PAYFAST_MERCHANT_ID || "").trim();
     const merchantKey = String(env.PAYFAST_MERCHANT_KEY || "").trim();
-    const passphrase = String(env.PAYFAST_PASSPHRASE || "").trim();
+    const passphrase = env.PAYFAST_PASSPHRASE == null
+      ? null
+      : String(env.PAYFAST_PASSPHRASE).trim();
     const siteUrl = String(env.PAYFAST_SITE_URL || "").trim();
 
     if (!merchantId || !merchantKey || !siteUrl) {
