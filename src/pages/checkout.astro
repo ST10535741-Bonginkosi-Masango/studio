@@ -120,6 +120,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 <script>
   const CART_KEY = "studio-cart";
   const PENDING_KEY = "studio-pending-order";
+  const DURABLE_PENDING_KEY = "studio-pending-order-reference";
 
   const products = {
     "print-collection-01": { name: "Golden Hour", price: 350 },
@@ -282,8 +283,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     totalElement.textContent = money(order.total);
 
     const accepted = sessionStorage.getItem("studio-accepted:" + order.reference);
-    submitButton.disabled = !accepted;
-    submitButton.textContent = accepted ? "Retry payment" : "Review delivery details first";
+    const handoffIssued = order.paymentHandoffIssued === true;
+    submitButton.disabled = handoffIssued || !accepted;
+    submitButton.textContent = handoffIssued
+      ? "Check payment status"
+      : accepted ? "Continue to payment" : "Review delivery details first";
+    if (handoffIssued) {
+      errorElement.textContent = "A payment form has already been issued for this order. It may still be usable, even if you closed it. Do not start another payment. Check the order status and contact STUDIO for manual reconciliation if payment is not confirmed.";
+    }
   }
 
   const CART_DUE = "studio-cart-reconciliation";
@@ -299,7 +306,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   async function loadPendingOrder() {
-    const reference = sessionStorage.getItem(PENDING_KEY) || sessionStorage.getItem(CART_DUE);
+    let reference = sessionStorage.getItem(PENDING_KEY) || sessionStorage.getItem(CART_DUE);
+    if (!reference) {
+      try { reference = localStorage.getItem(DURABLE_PENDING_KEY); }
+      catch { /* The order can still be recovered in the original tab. */ }
+    }
 
     if (!reference) {
       renderCart();
@@ -325,8 +336,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       }
 
       await finishCart(order);
+      try {
+        localStorage.setItem(DURABLE_PENDING_KEY, order.reference);
+        sessionStorage.setItem(PENDING_KEY, order.reference);
+      } catch { /* HttpOnly order access remains in the browser cookie. */ }
       if (order.paymentStatus === "paid") {
         if (!sessionStorage.getItem(CART_DUE)) sessionStorage.removeItem(PENDING_KEY);
+        try { localStorage.removeItem(DURABLE_PENDING_KEY); } catch { /* Best effort cleanup. */ }
 
         itemsContainer.textContent =
           "This order has already been paid.";
@@ -360,14 +376,19 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   async function startPayment(reference) {
     const acceptedDigest = sessionStorage.getItem("studio-accepted:" + reference);
     if (!acceptedDigest) throw new Error("Open your order status to review and confirm delivery details.");
-    const response = await fetch("/api/payments/create", {
+    let response;
+    try {
+      response = await fetch("/api/payments/create", {
       method: "POST",
       signal: AbortSignal.timeout(15000),
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ reference, acceptedDigest }),
-    });
+      });
+    } catch {
+      throw new Error("We could not confirm whether the payment handoff was completed. It may already have reached PayFast. Do not retry. Check your order status and contact STUDIO for manual reconciliation if payment is not confirmed.");
+    }
 
     const result = await response.json();
     if (result.code === "delivery_review_required") {
@@ -377,9 +398,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
 
     if (!response.ok || !result.success) {
-      throw new Error(
-        result.error || "Could not start payment."
-      );
+      if (response.status === 409) {
+        throw new Error("A payment handoff has already been issued for this order. It may still be usable. Do not retry; check your order status and contact STUDIO for manual reconciliation if payment is not confirmed.");
+      }
+      throw new Error(result.error || "The payment handoff could not be confirmed. Check your order status before taking further action.");
     }
 
     if (![
@@ -523,10 +545,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       errorElement.textContent =
         error.message || "Something went wrong. Please try again.";
 
-      submitButton.disabled = false;
-      submitButton.textContent = pendingOrder
-        ? "Retry payment"
-        : deliveryRevision === null ? (unsaved ? "Continue to payment" : "Recover saved order") : "Confirm delivery changes";
+      const handoffUncertain = /handoff|Do not retry|Do not start another payment/i.test(error.message || "");
+      submitButton.disabled = handoffUncertain;
+      submitButton.textContent = handoffUncertain
+        ? "Check payment status"
+        : pendingOrder
+          ? "Continue to payment"
+          : deliveryRevision === null ? (unsaved ? "Continue to payment" : "Recover saved order") : "Confirm delivery changes";
     } finally {
       customerFields.inert = false;
     }
