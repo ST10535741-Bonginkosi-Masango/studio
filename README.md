@@ -1,47 +1,71 @@
-# Astro Starter Kit: Basics
+# STUDIO — Fine Art Photography & Print Store
 
-```sh
-npm create astro@latest -- --template basics
-```
+STUDIO is an Astro storefront for presenting fine-art photography and offering selected works as physical prints. The site includes the public gallery and shop experience, product details, a cart and checkout journey, order confirmation, and contact/about pages.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+> **Launch status:** In preparation. Do not accept live orders until the owner has approved the final catalogue, pricing, fulfilment details, customer-support destination, legal policies, and live payment configuration.
 
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
+## Project structure
 
 ```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-    ###add styles
-└── package.json
+src/
+  components/       Shared interface components
+  layouts/          Shared page layout
+  lib/              Application helpers and catalogue data
+  pages/            Astro routes and API endpoints
+  styles/           Global styles
+public/             Static assets
+migrations/         Database migrations
+test/               Automated Node.js tests
+docs/               Audit, launch and handover documentation
 ```
 
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
+## Requirements
 
-## 🧞 Commands
+- Node.js `>=22.23.4`
+- npm
+- Git
 
-All commands are run from the root of the project, from a terminal:
+## Local development
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+```bash
+npm ci
+npm run dev
+```
 
-## 👀 Want to learn more?
+Astro starts the local development server at `http://localhost:4321` by default.
 
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+## Quality checks
+
+Run these before proposing a release:
+
+```bash
+npm audit --audit-level=high
+npm test
+npm run build
+```
+
+For a clean CI-equivalent install, run `npm ci` first. The repository's CI workflow is the final automated gate; a local pass does not replace browser testing.
+
+## Main customer journeys
+
+1. Discover the work through the home page and gallery.
+2. Browse available prints in the shop.
+3. Open a product, choose an available size and quantity, and add it to the cart.
+4. Review the cart and proceed through checkout.
+5. Complete the configured payment flow and reach the order-confirmation experience.
+6. Contact the studio for questions or support.
+
+The checkout and payment journey must be tested in the approved sandbox environment before any live activation. Never commit API keys, merchant credentials, customer personal information, or production secrets.
+
+## Launch documentation
+
+- [Site launch audit](docs/site-launch-audit.md)
+- [Launch runbook](docs/launch-runbook.md)
+- [Customer journey test plan](docs/customer-journey-test-plan.md)
+
+## Working agreements
+
+- Keep payment, checkout-security and database-migration changes within their designated workstream; coordinate before touching overlapping files.
+- Use owner-approved business details, product descriptions, image descriptions, prices and policies. Do not invent them.
+- Keep production credentials out of source control and logs.
+- A successful build is not proof that the site is ready to accept real orders. Complete the launch gates and obtain written owner approval first.
