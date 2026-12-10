@@ -1,103 +1,29 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Your Cart | STUDIO.</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet" />
-  <style is:global>
-    * { box-sizing: border-box; }
-    body { margin: 0; background: #f8f7f3; color: #24231f; font-family: 'DM Sans', sans-serif; }
-    a { color: inherit; text-decoration: none; }
-    header { padding: 25px 7%; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e7e4dc; }
-    .logo { font-size: 25px; font-weight: 700; letter-spacing: 3px; }
-    nav { display: flex; gap: 24px; font-size: 13px; }
-    main { padding: 70px 8%; max-width: 1100px; margin: auto; }
-    h1, h2 { font-family: 'Playfair Display', serif; font-weight: 400; }
-    h1 { font-size: 55px; margin: 10px 0 35px; }
-    .eyebrow { font-size: 11px; letter-spacing: 3px; color: #777; text-transform: uppercase; }
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
 
-    .cart-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.8fr);
-      gap: 40px;
-      align-items: start;
-      width: 100%;
-      min-width: 0;
-    }
+<BaseLayout
+  title="Your Cart | STUDIO."
+  description="Review your selected STUDIO. photographic prints before checkout."
+>
+  <main class="cart-page">
+    <section class="cart-heading">
+      <p class="eyebrow">YOUR SELECTION</p>
+      <h1>Your cart</h1>
+      <p>Review your selected prints and quantities before continuing.</p>
+    </section>
 
-    .cart-item {
-      display: grid;
-      grid-template-columns: 120px minmax(0, 1fr) auto;
-      gap: 20px;
-      padding: 22px 0;
-      border-bottom: 1px solid #e2dfd7;
-      min-width: 0;
-    }
-
-    .cart-item > img {
-      display: block;
-      width: 120px;
-      max-width: 120px;
-      height: 130px;
-      object-fit: contain;
-      object-position: center;
-      background: #efeee8;
-    }
-
-    .cart-item h2 { font-size: 21px; margin: 5px 0; }
-    .muted { font-size: 12px; color: #777; }
-    .quantity { display: flex; align-items: center; gap: 12px; margin-top: 15px; }
-    .quantity button, .remove { background: none; border: 1px solid #d8d4ca; padding: 7px 11px; cursor: pointer; }
-    .remove { border: 0; text-decoration: underline; font-size: 12px; }
-    .summary { background: #efeee8; padding: 28px; height: max-content; }
-    .summary h2 { font-size: 27px; margin-top: 0; }
-    .summary-line { display: flex; justify-content: space-between; gap: 15px; margin: 20px 0; font-size: 13px; }
-    .total { border-top: 1px solid #d8d4ca; padding-top: 20px; font-weight: 700; }
-    .button { display: block; text-align: center; background: #25241f; color: white; padding: 16px; margin-top: 20px; font-size: 12px; }
-    .continue { display: inline-block; margin-top: 25px; text-decoration: underline; font-size: 12px; }
-    .empty { padding: 35px 0; color: #777; }
-    .notice { font-size: 11px; color: #777; line-height: 1.7; margin-top: 18px; }
-    footer { padding: 35px 7%; border-top: 1px solid #e7e4dc; color: #777; font-size: 12px; }
-
-    @media (max-width: 750px) {
-      header { align-items: flex-start; gap: 20px; flex-direction: column; }
-      nav { flex-wrap: wrap; gap: 14px; }
-      main { padding: 50px 6%; }
-      .cart-layout { grid-template-columns: 1fr; gap: 30px; }
-      .cart-item { grid-template-columns: 85px minmax(0, 1fr) auto; gap: 12px; }
-      .cart-item > img { width: 85px; max-width: 85px; height: 105px; }
-      h1 { font-size: 43px; }
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <a class="logo" href="/">STUDIO.</a>
-    <nav aria-label="Main navigation">
-      <a href="/">Home</a>
-      <a href="/gallery/">Gallery</a>
-      <a href="/shop/">Shop</a>
-      <a href="/about/">About</a>
-      <a href="/contact/">Contact</a>
-      <a href="/cart/">Cart</a>
-    </nav>
-  </header>
-
-  <main>
-    <span class="eyebrow">Your selection</span>
-    <h1>Your cart</h1>
-
-    <div id="empty" class="empty" hidden>
-      <p>Your cart is currently empty.</p>
-      <a class="continue" href="/shop/">CONTINUE SHOPPING</a>
+    <div id="empty" class="empty-state" hidden>
+      <h2>Your cart is currently empty.</h2>
+      <p>Explore the collection and add a print to get started.</p>
+      <a class="button" href="/shop/">EXPLORE THE SHOP</a>
     </div>
 
     <div id="cart-layout" class="cart-layout" hidden>
-      <section>
+      <section aria-label="Cart items">
         <div id="items"></div>
-        <a class="continue" href="/shop/">← CONTINUE SHOPPING</a>
+        <a class="continue-link" href="/shop/">← CONTINUE SHOPPING</a>
+        <p id="cart-error" role="alert"></p>
       </section>
 
       <aside class="summary">
@@ -108,145 +34,199 @@
         </div>
         <div class="summary-line">
           <span>Delivery</span>
-          <span>Calculated later</span>
+          <span>Confirmed separately</span>
         </div>
         <div class="summary-line total">
-          <span>Total</span>
-          <span id="total">R0.00</span>
+          <span>Print total</span>
+          <strong id="total">R0.00</strong>
         </div>
-
-        <a class="button" href="/checkout/">PROCEED TO CHECKOUT</a>
-
+        <a class="button checkout-button" href="/checkout/">PROCEED TO CHECKOUT</a>
         <p class="notice">
-          Sandbox testing only. No real money will be collected. Delivery arrangements must be confirmed separately.
+          Sandbox testing only. No real money will be collected. Delivery arrangements are confirmed separately.
         </p>
       </aside>
     </div>
   </main>
+</BaseLayout>
 
-  <footer>© 2026 STUDIO. All rights reserved.</footer>
+<script>
+  import { PRODUCTS, SIZE_SURCHARGES } from "../lib/catalog.js";
 
-  <script>
-    const KEY = "studio-cart";
-    const itemsElement = document.querySelector("#items");
-    const emptyElement = document.querySelector("#empty");
-    const layoutElement = document.querySelector("#cart-layout");
+  const KEY = "studio-cart";
+  const images = {
+    "print-collection-01": "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=400&q=80",
+    "print-collection-02": "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=400&q=80",
+    "print-collection-03": "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=400&q=80",
+    "print-collection-04": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80",
+  };
 
-    function readCart() {
-      try {
-        const value = JSON.parse(localStorage.getItem(KEY) || "[]");
+  const itemsElement = document.querySelector("#items");
+  const emptyElement = document.querySelector("#empty");
+  const layoutElement = document.querySelector("#cart-layout");
+  const errorElement = document.querySelector("#cart-error");
 
-        if (!Array.isArray(value)) return [];
+  function money(value) {
+    return new Intl.NumberFormat("en-ZA", {
+      style: "currency",
+      currency: "ZAR",
+    }).format(value);
+  }
 
-        return value.filter(item =>
-          item &&
-          typeof item.name === "string" &&
-          Number.isFinite(Number(item.price)) &&
-          Number(item.price) >= 0 &&
-          Number.isFinite(Number(item.quantity)) &&
-          Number(item.quantity) > 0
-        ).map(item => ({
-          ...item,
-          price: Number(item.price),
-          quantity: Math.max(1, Math.floor(Number(item.quantity)))
-        }));
-      } catch {
-        return [];
-      }
+  function readCart() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || "[]");
+      if (!Array.isArray(saved)) return [];
+
+      return saved.filter((item) =>
+        item &&
+        typeof item === "object" &&
+        Object.hasOwn(PRODUCTS, item.slug) &&
+        Object.hasOwn(SIZE_SURCHARGES, item.size) &&
+        Number.isInteger(Number(item.quantity)) &&
+        Number(item.quantity) >= 1 &&
+        Number(item.quantity) <= 20
+      ).map((item) => ({
+        slug: item.slug,
+        size: item.size,
+        quantity: Number(item.quantity),
+      }));
+    } catch {
+      return [];
     }
+  }
 
-    function saveCart(cart) {
-      localStorage.setItem(KEY, JSON.stringify(cart));
-      render();
-    }
+  function saveCart(cart) {
+    localStorage.setItem(KEY, JSON.stringify(cart));
+    render();
+  }
 
-    function money(value) {
-      return "R" + value.toFixed(2);
-    }
+  function makeButton(text, label, onClick, disabled = false) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.setAttribute("aria-label", label);
+    button.disabled = disabled;
+    button.addEventListener("click", onClick);
+    return button;
+  }
 
-    function render() {
-      const cart = readCart();
+  function render() {
+    const cart = readCart();
+    itemsElement.replaceChildren();
+    errorElement.textContent = "";
+    emptyElement.hidden = cart.length !== 0;
+    layoutElement.hidden = cart.length === 0;
 
-      itemsElement.replaceChildren();
-      emptyElement.hidden = cart.length !== 0;
-      layoutElement.hidden = cart.length === 0;
+    let subtotal = 0;
 
-      cart.forEach((item, index) => {
-        const article = document.createElement("article");
-        article.className = "cart-item";
+    cart.forEach((item, index) => {
+      const product = PRODUCTS[item.slug];
+      const unitPrice = product.basePrice + SIZE_SURCHARGES[item.size];
+      const lineTotal = unitPrice * item.quantity;
+      subtotal += lineTotal;
 
-        const img = document.createElement("img");
-        img.src = item.image || "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=400&q=80";
-        img.alt = item.name;
+      const article = document.createElement("article");
+      article.className = "cart-item";
 
-        const details = document.createElement("div");
+      const image = document.createElement("img");
+      image.src = images[item.slug];
+      image.alt = product.name;
+      image.loading = "lazy";
+      image.width = 120;
+      image.height = 130;
 
-        const heading = document.createElement("h2");
-        heading.textContent = item.name;
+      const details = document.createElement("div");
+      details.className = "item-details";
 
-        const size = document.createElement("p");
-        size.className = "muted";
-        size.textContent = "Size: " + (item.size || "Not specified");
+      const heading = document.createElement("h2");
+      heading.textContent = product.name;
 
-        const price = document.createElement("p");
-        price.textContent = money(item.price);
+      const size = document.createElement("p");
+      size.className = "muted";
+      size.textContent = `Print size: ${item.size}`;
 
-        const quantity = document.createElement("div");
-        quantity.className = "quantity";
+      const unit = document.createElement("p");
+      unit.className = "unit-price";
+      unit.textContent = `${money(unitPrice)} each`;
 
-        const minus = document.createElement("button");
-        minus.type = "button";
-        minus.textContent = "−";
-        minus.setAttribute("aria-label", "Decrease quantity");
-        minus.addEventListener("click", () => {
-          const updated = readCart();
-          updated[index].quantity = Math.max(1, updated[index].quantity - 1);
-          saveCart(updated);
-        });
+      const controls = document.createElement("div");
+      controls.className = "quantity-controls";
 
-        const count = document.createElement("span");
-        count.textContent = String(item.quantity);
+      const decrease = makeButton("−", `Decrease ${product.name} quantity`, () => {
+        const updated = readCart();
+        updated[index].quantity -= 1;
+        if (updated[index].quantity < 1) updated.splice(index, 1);
+        saveCart(updated);
+      }, item.quantity <= 1);
 
-        const plus = document.createElement("button");
-        plus.type = "button";
-        plus.textContent = "+";
-        plus.setAttribute("aria-label", "Increase quantity");
-        plus.addEventListener("click", () => {
-          const updated = readCart();
-          updated[index].quantity += 1;
-          saveCart(updated);
-        });
+      const count = document.createElement("span");
+      count.textContent = String(item.quantity);
+      count.setAttribute("aria-label", "Quantity");
 
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "remove";
-        remove.textContent = "Remove";
-        remove.addEventListener("click", () => {
-          const updated = readCart();
-          updated.splice(index, 1);
-          saveCart(updated);
-        });
+      const increase = makeButton("+", `Increase ${product.name} quantity`, () => {
+        const updated = readCart();
+        if (updated[index].quantity >= 20) return;
+        updated[index].quantity += 1;
+        saveCart(updated);
+      }, item.quantity >= 20);
 
-        quantity.append(minus, count, plus, remove);
-        details.append(heading, size, price, quantity);
-
-        const lineTotal = document.createElement("strong");
-        lineTotal.textContent = money(item.price * item.quantity);
-
-        article.append(img, details, lineTotal);
-        itemsElement.append(article);
+      const remove = makeButton("Remove", `Remove ${product.name} from cart`, () => {
+        const updated = readCart();
+        updated.splice(index, 1);
+        saveCart(updated);
       });
 
-      const subtotal = cart.reduce(
-        (sum, item) => sum + item.price * item.quantity,
-        0
-      );
+      controls.append(decrease, count, increase, remove);
+      details.append(heading, size, unit, controls);
 
-      document.querySelector("#subtotal").textContent = money(subtotal);
-      document.querySelector("#total").textContent = money(subtotal);
-    }
+      const line = document.createElement("strong");
+      line.className = "line-total";
+      line.textContent = money(lineTotal);
 
-    render();
-  </script>
-</body>
-</html>
+      article.append(image, details, line);
+      itemsElement.append(article);
+    });
+
+    document.querySelector("#subtotal").textContent = money(subtotal);
+    document.querySelector("#total").textContent = money(subtotal);
+  }
+
+  render();
+</script>
+
+<style>
+  .cart-page { max-width: 1180px; margin: 0 auto; padding: 75px 6% 100px; }
+  .cart-heading { margin-bottom: 45px; }
+  .cart-heading h1 { margin: 12px 0; }
+  .cart-heading > p:last-child, .muted, .notice { color: #77736b; }
+  .cart-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, .8fr); gap: 45px; align-items: start; }
+  .cart-item { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 20px; padding: 22px 0; border-bottom: 1px solid #e2dfd7; }
+  .cart-item img { width: 120px; height: 130px; object-fit: cover; background: #efeee8; }
+  .item-details h2 { font-size: 23px; margin: 3px 0 8px; }
+  .muted, .unit-price { font-size: 12px; margin: 5px 0; }
+  .quantity-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .quantity-controls button { padding: 7px 11px; border: 1px solid #d8d4ca; background: transparent; cursor: pointer; }
+  .quantity-controls button:disabled { opacity: .4; cursor: not-allowed; }
+  .quantity-controls button:last-child { border: 0; text-decoration: underline; }
+  .line-total { white-space: nowrap; padding-top: 7px; }
+  .summary { background: #efeee8; padding: 28px; }
+  .summary h2 { font-size: 27px; margin-top: 0; }
+  .summary-line { display: flex; justify-content: space-between; gap: 15px; margin: 20px 0; font-size: 13px; }
+  .total { border-top: 1px solid #d8d4ca; padding-top: 20px; }
+  .button { display: block; text-align: center; background: #25241f; color: white; padding: 16px; margin-top: 20px; font-size: 12px; }
+  .continue-link { display: inline-block; margin-top: 25px; text-decoration: underline; font-size: 12px; }
+  .notice { font-size: 11px; line-height: 1.7; margin-top: 18px; }
+  .empty-state { padding: 35px 0 70px; }
+  #cart-error { color: #a32929; }
+  @media (max-width: 750px) {
+    .cart-page { padding: 50px 6% 75px; }
+    .cart-layout { grid-template-columns: 1fr; gap: 30px; }
+    .cart-item { grid-template-columns: 85px minmax(0, 1fr); gap: 12px; }
+    .cart-item img { width: 85px; height: 105px; }
+    .line-total { grid-column: 2; padding-top: 0; }
+  }
+  @media (max-width: 380px) {
+    .quantity-controls { gap: 7px; }
+    .quantity-controls button { padding: 7px 9px; }
+  }
+</style>
