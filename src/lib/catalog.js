@@ -29,7 +29,7 @@ export function calculateItems(items) {
     const quantity =
       typeof item.quantity === "number"
         ? item.quantity
-        : typeof item.quantity === "string" && /^\\d+$/.test(item.quantity)
+        : typeof item.quantity === "string" && /^\d+$/.test(item.quantity)
           ? Number(item.quantity)
           : NaN;
 
