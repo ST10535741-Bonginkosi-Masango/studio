@@ -22,7 +22,7 @@ function setup() {
   for (const file of ["0001_create_orders_table","0002_checkout_retries","0003_payment_handoff"]) db.exec(readFileSync(new URL("../migrations/"+file+".sql",import.meta.url),"utf8"));
   Object.assign(env,{PAYFAST_MODE:"sandbox", PAYFAST_MERCHANT_ID:"fixture", PAYFAST_MERCHANT_KEY:"fixture", PAYFAST_SITE_URL:origin,
     studio_orders:{prepare(sql) {const stmt=db.prepare(sql);return {bind(...args){return {
-      first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})};}};},
+      first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})};}};},
     batch(statements){db.exec("BEGIN");try {statements.forEach(s=>s.run());db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}}}});
   return db;
 }
@@ -36,17 +36,61 @@ test("a lost creation response and changed-payload retry leave exactly one compl
   const ref=(await first.json()).order.reference;
   const retry=await order(request({customer,items},key));
   assert.equal((await retry.json()).order.reference,ref);
-  assert.equal((await order(request({customer:{...customer,name:"Other"},items},key))).status,409);
+  const corrected = {...customer,address:"Corrected address"};
+  assert.equal((await order(request({customer:corrected,items},key))).status,200);
+  assert.equal(db.prepare("select delivery_address from orders where id=?").get(ref).delivery_address,corrected.address);
+  assert.equal((await order(request({customer:corrected,items:[{...items[0],quantity:2}]},key))).status,409);
   assert.equal(db.prepare("select count(*) as n from order_items").get().n,1);
   assert.equal(db.prepare("select count(*) as n from orders").get().n,1);
   assert.equal((await payment(request({reference:ref}))).status,200);
   assert.equal((await payment(request({reference:ref}))).status,409);
   db.prepare("update orders set last_payment_handoff = unixepoch() - 121 where id = ?").run(ref);
   assert.equal((await payment(request({reference:ref}))).status,200);
+  assert.equal((await order(request({customer,items},key))).status,409);
+  assert.equal(db.prepare("select delivery_address from orders where id=?").get(ref).delivery_address,corrected.address);
   for(const invalid of [{name:"a".repeat(101)},{email:"a".repeat(96)+"@b.test"}]) {
     assert.equal((await order(request({customer:{...customer,...invalid},items}))).status,400);
   }
 });
+test("recovery returns the saved snapshot even when a print is removed or repriced",async()=>{
+  const db=setup();
+  for (const slug of ["print-collection-01", "retired-print"]) {
+    const reference=randomUUID(), key=randomUUID();
+    const saved=[{slug,name:"Old print",size:"A4",quantity:1,unitPrice:225,lineTotal:225}];
+    const requestDigest=createHash("sha256").update(JSON.stringify({customer,items:saved})).digest("hex");
+    db.prepare(`insert into orders (id, checkout_key, request_digest, customer_name, customer_email,
+      customer_phone, delivery_address, delivery_suburb, delivery_city, delivery_province,
+      delivery_postal_code, total_amount) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(reference,key,requestDigest,...Object.values(customer),225);
+    db.prepare("insert into order_items (order_id,product_slug,product_name,print_size,quantity,unit_price,line_total) values (?,?,?,?,?,?,?)")
+      .run(reference,slug,"Old print","A4",1,225,225);
+    const result=await order(request({customer,items:[{slug,size:"A4",quantity:1}]},key));
+    assert.equal(result.status,200);
+    const data=(await result.json()).order;
+    assert.equal(data.reference,reference);
+    assert.equal(data.total,225);
+    assert.deepEqual(data.items,saved);
+  }
+});
+
+test("payment creation will not claim a handoff using a stale customer snapshot",async()=>{
+  const db=setup();
+  const reference=(await (await order(request({customer,items}))).json()).order.reference;
+  const original=env.studio_orders.prepare;
+  env.studio_orders.prepare=sql=>{
+    const statement=original(sql);
+    if (sql.includes("SET last_payment_handoff")) {
+      // A correction won the race after payment creation read the order.
+      db.prepare("update orders set request_digest = ? where id = ?").run("new-digest",reference);
+    }
+    return statement;
+  };
+  assert.equal((await payment(request({reference}))).status,409);
+  assert.equal(db.prepare("select last_payment_handoff from orders where id=?").get(reference).last_payment_handoff,null);
+  env.studio_orders.prepare=original;
+  assert.equal((await payment(request({reference}))).status,200);
+});
+
 test("only a verified matching notification settles an order; references cannot be reused",async t=>{
   const db=setup();
   const create=async()=> (await (await order(request({customer,items}))).json()).order.reference;

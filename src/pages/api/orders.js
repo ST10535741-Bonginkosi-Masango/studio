@@ -62,6 +62,62 @@ function validateCustomer(customer) {
 }
 
 
+// Compare only the requested products and quantities. Saved prices and names
+// belong to the order snapshot and may no longer match the live catalogue.
+function basket(items) {
+  if (!Array.isArray(items)) return null;
+  return items.map(item => [
+    typeof item?.slug === "string" ? item.slug.trim().slice(0, 100) : "",
+    typeof item?.size === "string" ? item.size.trim().slice(0, 10) : "",
+    typeof item?.quantity === "string" && /^\d+$/.test(item.quantity)
+      ? Number(item.quantity) : item?.quantity,
+  ]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+}
+
+function digest(customer, items) {
+  return createHash("sha256").update(JSON.stringify({ customer, items })).digest("hex");
+}
+
+async function recoverOrder(database, key, customer, requestedItems) {
+  const existing = await database.prepare(`
+    SELECT id, request_digest, total_amount, currency, payment_status, fulfilment_status
+    FROM orders WHERE checkout_key = ?
+  `).bind(key).first();
+  if (!existing) return null;
+
+  const lines = await database.prepare(`
+    SELECT product_slug AS slug, product_name AS name, print_size AS size,
+           quantity, unit_price AS unitPrice, line_total AS lineTotal
+    FROM order_items WHERE order_id = ? ORDER BY id
+  `).bind(existing.id).all();
+  const items = lines.results;
+  if (JSON.stringify(basket(requestedItems)) !== JSON.stringify(basket(items))) {
+    return json({ error: "The saved order has different items. Your draft and cart have been kept. Contact STUDIO to review the saved order before trying payment." }, 409);
+  }
+
+  const nextDigest = digest(customer, items);
+  if (existing.request_digest !== nextDigest) {
+    // A previously issued PayFast form can still be used after the retry
+    // delay. Never change delivery details after a form has been issued.
+    const update = await database.prepare(`
+      UPDATE orders SET customer_name = ?, customer_email = ?, customer_phone = ?,
+        delivery_address = ?, delivery_suburb = ?, delivery_city = ?, delivery_province = ?,
+        delivery_postal_code = ?, customer_notes = ?, request_digest = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND payment_status = 'pending' AND last_payment_handoff IS NULL AND request_digest = ?
+    `).bind(customer.name, customer.email, customer.phone, customer.address, customer.suburb,
+      customer.city, customer.province, customer.postalCode, customer.notes, nextDigest,
+      existing.id, existing.request_digest).run();
+    if (update.meta?.changes !== 1) {
+      return json({ error: "We could not update your saved order. Your changes have been kept in this tab. Contact STUDIO before paying or retrying payment." }, 409);
+    }
+  }
+
+  return json({ success: true, order: {
+    reference: existing.id, total: existing.total_amount, items, currency: existing.currency,
+    paymentStatus: existing.payment_status, fulfilmentStatus: existing.fulfilment_status,
+  } });
+}
+
 export async function POST({ request }) {
   try {
     const origin = request.headers.get("origin");
@@ -115,26 +171,28 @@ export async function POST({ request }) {
       return json({ error: customer }, 400);
     }
 
-    const calculation = calculateItems(body.items);
-
-    if (calculation.error) {
-      return json({ error: calculation.error }, 400);
-    }
-
     const database = env.studio_orders;
-
     if (!database) {
       return json({ error: "Order service unavailable." }, 503);
     }
-
-    const reference = crypto.randomUUID().toUpperCase();
-    const { items, total } = calculation;
 
     const key = request.headers.get("Idempotency-Key");
     if (key !== null && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key)) {
       return json({ error: "Invalid checkout key." }, 400);
     }
-    const digest = key && createHash("sha256").update(JSON.stringify({ customer, items })).digest("hex");
+    if (key) {
+      const recovered = await recoverOrder(database, key, customer, body.items);
+      if (recovered) return recovered;
+    }
+
+    const calculation = calculateItems(body.items);
+    if (calculation.error) {
+      return json({ error: calculation.error }, 400);
+    }
+
+    const reference = crypto.randomUUID().toUpperCase();
+    const { items, total } = calculation;
+    const requestDigest = key && digest(customer, items);
     const statements = [
       database.prepare(`
         INSERT INTO orders (
@@ -161,7 +219,7 @@ export async function POST({ request }) {
         )
       `).bind(
         reference,
-        key, digest, customer.name,
+        key, requestDigest, customer.name,
         customer.email,
         customer.phone,
         customer.address,
@@ -204,16 +262,9 @@ export async function POST({ request }) {
     } catch (error) {
       // The unique key serializes racing retries; D1 rolls back their entire batch.
       if (!key) throw error;
-      const existing = await database.prepare(
-        "SELECT id, request_digest, payment_status, fulfilment_status FROM orders WHERE checkout_key = ?"
-      ).bind(key).first();
-      if (!existing) throw error;
-      if (existing.request_digest !== digest) {
-        return json({error: "This checkout already saved different details. Review your saved order.",
-          reference: existing.id}, 409);
-      }
-      return json({success: true, order: {reference: existing.id, total, items, currency: "ZAR",
-        paymentStatus: existing.payment_status, fulfilmentStatus: existing.fulfilment_status}});
+      const recovered = await recoverOrder(database, key, customer, body.items);
+      if (!recovered) throw error;
+      return recovered;
     }
 
     return json({

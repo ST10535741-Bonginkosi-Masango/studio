@@ -83,7 +83,7 @@ const sizePrices = SIZE_SURCHARGES;
 
   function render() {
     try {
-      document.querySelector("#saved-order").hidden = !sessionStorage.getItem("studio-pending-order");
+      document.querySelector("#saved-order").hidden = !(sessionStorage.getItem("studio-pending-order") || sessionStorage.getItem("studio-checkout-attempt"));
     } catch { /* Cart browsing can continue without tab storage. */ }
     const cart = readCart();
     itemsElement.replaceChildren();

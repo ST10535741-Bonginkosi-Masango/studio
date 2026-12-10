@@ -30,4 +30,34 @@ Apply both D1 migrations before serving the new routes. If existing rows share a
 
 A checkout key covers retries of the same checkout attempt. Independently started checkouts have independent keys. The handoff delay closes the simultaneous-request race; it does not prove a payment has failed. A previously issued form can remain open, or a successful ITN can arrive late. Do not retry an uncertain charge based on the timer alone. Enforcing a single outstanding handoff until reconciliation would change how abandoned sandbox payments can be retried.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d7e954da8b4a51c343fa21dee3ccfeea061a8a6792505f608f297d55d5ef5602 -->
+
 No real transaction, hosted sandbox payment, or externally delivered ITN was performed. Provider verification requires configured sandbox credentials, a matching HTTPS origin and a reachable callback. Local tests exercise signature, source IP, merchant, provider validation, amount, COMPLETE status and database protections; they do not certify PayFast's own processing behavior.
+
+## PR #5 follow-up
+
+- Delivery corrections on a lost-response retry update the existing pending order only when it has never issued a payment handoff. The update and payment claim check the saved digest, so payment creation cannot issue a form using a stale customer snapshot. If items differ or delivery changes cannot safely be applied, checkout keeps the draft and cart and stops before payment.
+- Recovery returns D1's saved items and total even if the live catalogue removed or repriced a print. Checkout asks the shopper to review the recovered order before continuing. The browser remembers the submitted basket and deducts saved quantities by product and size, preserving unrelated lines and excess quantities.
+- The gallery uses a lighter red on dark backgrounds. The browser regression check verifies at least 3:1 for both large headings in dark mode.
+
+### Deployment and rollback
+
+1. Before accepting traffic, check the production D1 migration list and existing non-null payment references for duplicates. Reconcile duplicates with merchant records, apply migrations 0002 and 0003 to the intended database, and confirm the checkout-key and payment-reference unique indexes and handoff column are present. No production database action was performed during this audit.
+2. Keep the applied migrations and order data on rollback. A build predating these fixes can ignore checkout keys, issue payment forms without claiming a handoff, or discard corrected drafts. Do not route checkout traffic to it.
+3. Prefer a forward fix or a known compatible build containing these protections. If neither is available, use an upstream maintenance rule to block order creation and payment creation (`POST /api/orders` and `POST /api/payments/create`, including trailing-slash aliases and every reachable hostname) before serving any older storefront. Keep the compatible ITN handler and status lookup running to process already issued payments. If the direct Worker hostname bypasses the maintenance rule, do not switch that Worker to the old build.
+4. Verify that creation and handoff are blocked while status lookup and ITN routing still reach the compatible handlers. Reconcile pending orders against PayFast before reopening, then check the retry, correction, handoff and notification paths on a configured sandbox. Do not reuse live credentials or place real transactions for this check.
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1fb842c7650c344607b1d219880b9a010dd6450d79a8b6a79f7ef33e631e62ac -->
+
+Follow-up checks: 13 tests passed, the production build passed, local D1 applied or confirmed both migrations and recovered a corrected order under its original reference, and the Chromium checks passed. The dependency files are unchanged from the previous audit.
+
+Hosted PayFast behavior, physical-device rotation, and production migration checks remain unverified.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+
+<!-- /coderabbit-ai-generated:v1 -->

@@ -43,22 +43,39 @@ try:
       for (const [name, value] of Object.entries({email:"qa@example.test",phone:"0123456789",
         address:"Test",suburb:"Test",city:"Test",province:"Gauteng",postalCode:"1234"}))
         document.querySelector('[name="'+name+'"]').value=value;
-      window.keys=[];
+      window.keys=[]; window.paymentCalls=0;
       window.fetch = async (url, opts) => {
         if (!opts.signal) throw Error("missing timeout");
         if (url === "/api/orders") {
           keys.push(opts.headers["Idempotency-Key"]);
           if (keys.length === 1) throw Error("interrupted");
-          return Response.json({success:true,order:{reference:"synthetic",paymentStatus:"pending",total:350,items:[]}});
+          if (keys.length === 2) return Response.json({error:"Saved order conflict",reference:"synthetic"}, {status:409});
+          if (JSON.parse(opts.body).customer.address !== "Corrected address") throw Error("Address lost");
+          return Response.json({success:true,order:{reference:"synthetic",paymentStatus:"pending",total:350,
+            items:[{slug:"print-collection-01",name:"Golden Hour",size:"A4",quantity:1,lineTotal:350}]}}, {status:200});
         }
+        paymentCalls++;
         return Response.json({error:"sandbox unavailable"}, {status:503});
       };
       true""")
-    browser("click", "#submit-order")
+    js('document.querySelector("#checkout-form").requestSubmit(); true')
     browser("wait", "--text", "interrupted")
-    browser("click", "#submit-order")
+    browser("fill", "[name=address]", "Corrected address")
+    js('document.querySelector("#checkout-form").requestSubmit(); true')
+    assert js('document.querySelector("#checkout-error").textContent') == "Saved order conflict"
+    assert js('JSON.parse(sessionStorage.getItem("studio-checkout-draft")).address === "Corrected address" && paymentCalls === 0')
+    js("""localStorage.setItem("studio-cart", JSON.stringify([
+        {slug:"print-collection-01",size:"A4",quantity:3},
+        {slug:"print-collection-02",size:"A3",quantity:1}
+    ])); true""")
+    js('document.querySelector("#checkout-form").requestSubmit(); true')
+    browser("wait", "--text", "Your saved order is ready")
+    assert js("""keys.length === 3 && keys[0] && keys.every(key => key === keys[0])
+        && paymentCalls === 0 && !sessionStorage.getItem("studio-checkout-draft")
+        && document.querySelector("#customer-fields").hidden
+        && JSON.parse(localStorage.getItem("studio-cart")).map(item => item.quantity).join() === "2,1" """)
+    js('document.querySelector("#checkout-form").requestSubmit(); true')
     browser("wait", "--text", "sandbox unavailable")
-    assert js('keys.length===2 && keys[0] && keys[0]===keys[1] && !sessionStorage.getItem("studio-checkout-draft") && document.querySelector("#customer-fields").hidden && localStorage.getItem("studio-cart")===null')
     # An unavailable saved order must never open a fresh submission.
     js('sessionStorage.setItem("studio-pending-order", crypto.randomUUID()); true')
     # Keep the local page available while forcing its lookup to fail.
@@ -66,6 +83,16 @@ try:
     browser("reload")
     browser("wait", "--text", "Reload to check your saved order")
     assert js('document.querySelector("#submit-order").disabled')
+    browser("open", base + "/gallery/")
+    assert js("""(() => {
+        const luminance = value => {
+            const rgb = value.match(/\\d+/g).map(n => n / 255).map(n => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+            return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+        };
+        return [[".gallery-intro h1 em", "body"], [".double-intro h2 em", ".double-section"]].every(([fg,bg]) =>
+            (luminance(getComputedStyle(document.querySelector(fg)).color) + 0.05) /
+            (luminance(getComputedStyle(document.querySelector(bg)).backgroundColor) + 0.05) >= 3);
+    })()""")
 finally:
     browser("network", "unroute", "**/api/orders/*")
     browser("eval", 'localStorage.removeItem("studio-cart"); for(const k of ["studio-pending-order","studio-checkout-draft","studio-checkout-attempt"]) sessionStorage.removeItem(k)')

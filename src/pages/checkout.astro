@@ -88,6 +88,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             </div>
           </div>
 
+          <p id="cart-recovery-note" role="status"></p>
           <p id="checkout-error" role="alert"></p>
 
           <button id="submit-order" type="submit" disabled>
@@ -132,6 +133,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     A3: 150,
     A2: 300,
   };
+
+  const DRAFT = "studio-checkout-draft";
+  const ATTEMPT = "studio-checkout-attempt";
+
+  function getAttempt() {
+    const value = sessionStorage.getItem(ATTEMPT);
+    if (!value) return null;
+    // Tabs opened before this release stored just the key.
+    return value.startsWith("{") ? JSON.parse(value) : { key: value };
+  }
 
   const form = document.querySelector("#checkout-form");
   const customerFields = document.querySelector("#customer-fields");
@@ -224,8 +235,23 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     });
   }
 
+  function reconcileCart(items) {
+    const purchased = new Map(items.map(item => [`${item.slug}:${item.size}`, item.quantity]));
+    const remaining = getCart().flatMap(item => {
+      const key = `${item?.slug}:${item?.size}`;
+      const count = purchased.get(key);
+      if (!count || !Number.isInteger(Number(item.quantity))) return [item];
+      purchased.set(key, Math.max(0, count - Number(item.quantity)));
+      const quantity = Number(item.quantity) - count;
+      return quantity > 0 ? [{ ...item, quantity }] : [];
+    });
+    if (remaining.length) localStorage.setItem(CART_KEY, JSON.stringify(remaining));
+    else localStorage.removeItem(CART_KEY);
+  }
+
   function renderCart() {
-    cart = getCart();
+    const attempt = getAttempt();
+    cart = attempt?.items ?? getCart();
 
     if (cart.length === 0) {
       itemsContainer.textContent = "Your cart is empty.";
@@ -246,12 +272,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       totalElement.textContent = money(total);
 
       submitButton.disabled = false;
-      submitButton.textContent = "Continue to payment";
+      submitButton.textContent = attempt ? "Recover saved order" : "Continue to payment";
     } catch (error) {
       itemsContainer.textContent = error.message;
       totalElement.textContent = money(0);
-      submitButton.disabled = true;
-      submitButton.textContent = "Review your cart";
+      submitButton.disabled = !attempt;
+      submitButton.textContent = attempt ? "Recover saved order" : "Review your cart";
     }
   }
 
@@ -375,8 +401,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     paymentForm.submit();
   }
 
-  const DRAFT = "studio-checkout-draft";
-  const ATTEMPT = "studio-checkout-attempt";
   try {
     const draft = JSON.parse(sessionStorage.getItem(DRAFT) || "{}");
     for (const field of form.querySelectorAll("[name]")) {
@@ -436,8 +460,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           quantity: Number(item.quantity),
         }));
 
-        const key = sessionStorage.getItem(ATTEMPT) || crypto.randomUUID();
-        sessionStorage.setItem(ATTEMPT, key);
+        const key = getAttempt()?.key || crypto.randomUUID();
+        sessionStorage.setItem(ATTEMPT, JSON.stringify({ key, items }));
+        customerFields.inert = true;
         const orderResponse = await fetch("/api/orders", {
           method: "POST",
           signal: AbortSignal.timeout(15000),
@@ -450,13 +475,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         const orderResult = await orderResponse.json();
 
-        if (orderResponse.status === 409 && orderResult.reference) {
-          sessionStorage.setItem(PENDING_KEY, orderResult.reference);
-          sessionStorage.removeItem(ATTEMPT);
-          sessionStorage.removeItem(DRAFT);
-          location.reload();
-          return;
-        }
         if (!orderResponse.ok || !orderResult.success) {
           throw new Error(
             orderResult.error || "Could not create your order."
@@ -469,13 +487,22 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         sessionStorage.removeItem(ATTEMPT);
         sessionStorage.removeItem(DRAFT);
         form.reset();
+        try {
+          reconcileCart(orderResult.order.items);
+        } catch {
+          document.querySelector("#cart-recovery-note").textContent =
+            "We saved your order but could not update this browser’s cart. Review your cart before placing another order.";
+        }
         if (orderResult.order.paymentStatus !== "pending") {
           location.assign("/order-confirmation/?reference=" + encodeURIComponent(reference));
           return;
         }
         showPendingOrder(orderResult.order);
+        if (orderResponse.status === 200) {
+          errorElement.textContent = "Your saved order is ready. Review the saved items and total, then continue to payment.";
+          return;
+        }
         submitButton.disabled = true;
-        if (JSON.stringify(getCart()) === JSON.stringify(cart)) localStorage.removeItem(CART_KEY);
       }
 
       await startPayment(reference);
@@ -487,7 +514,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       submitButton.disabled = false;
       submitButton.textContent = pendingOrder
         ? "Retry payment"
-        : "Continue to payment";
+        : "Recover saved order";
+    } finally {
+      customerFields.inert = false;
     }
   });
 </script>

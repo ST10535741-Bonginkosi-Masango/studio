@@ -132,6 +132,7 @@ export async function POST({ request }) {
     const order = await database.prepare(`
       SELECT
         id,
+        request_digest,
         customer_name,
         customer_email,
         total_amount,
@@ -219,9 +220,9 @@ export async function POST({ request }) {
     // signed fields. Two tabs must not both start payment at the same time.
     const claim = await database.prepare(`
       UPDATE orders SET last_payment_handoff = unixepoch()
-      WHERE id = ? AND payment_status = 'pending'
+      WHERE id = ? AND payment_status = 'pending' AND request_digest IS ?
         AND (last_payment_handoff IS NULL OR last_payment_handoff <= unixepoch() - 120)
-    `).bind(reference).run();
+    `).bind(reference, order.request_digest).run();
     if (claim.meta?.changes !== 1) {
       return json({ error: "A payment may already be processing. Check your order status before retrying. If you have not paid, wait two minutes before trying again." }, 409);
     }
