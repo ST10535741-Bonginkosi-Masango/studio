@@ -1,10 +1,14 @@
+import { orderCredential } from "../../../lib/order-access.js";
 import { env } from "cloudflare:workers";
 import { createHash } from "node:crypto";
 
 export const prerender = false;
 
-const PAYFAST_PROCESS_URL =
-  "https://sandbox.payfast.co.za/eng/process";
+function payfastProcessUrl() {
+  if (env.PAYFAST_MODE === "live") return "https://www.payfast.co.za/eng/process";
+  if (env.PAYFAST_MODE === "sandbox") return "https://sandbox.payfast.co.za/eng/process";
+  return null;
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -86,8 +90,9 @@ export async function POST({ request }) {
       return json({ error: "Invalid order reference." }, 400);
     }
 
-    if (env.PAYFAST_MODE !== "sandbox") {
-      return json({ error: "Only sandbox payments are enabled." }, 503);
+    const processUrl = payfastProcessUrl();
+    if (!processUrl) {
+      return json({ error: "PayFast payment mode is not configured." }, 503);
     }
 
     const merchantId = String(env.PAYFAST_MERCHANT_ID || "").trim();
@@ -132,18 +137,23 @@ export async function POST({ request }) {
     const order = await database.prepare(`
       SELECT
         id,
+        request_digest,
         customer_name,
         customer_email,
         total_amount,
         currency,
         payment_status
       FROM orders
-      WHERE id = ?
+      WHERE id = ? AND checkout_key = ?
       LIMIT 1
-    `).bind(reference).first();
+    `).bind(reference, orderCredential(request, reference)).first();
 
     if (!order) {
       return json({ error: "Order not found." }, 404);
+    }
+
+    if (!order.request_digest || body.acceptedDigest !== order.request_digest) {
+      return json({ error: "Review and confirm the saved delivery details before paying.", code: "delivery_review_required" }, 409);
     }
 
     if (order.payment_status !== "pending") {
@@ -215,9 +225,20 @@ export async function POST({ request }) {
 
     const signature = createSignature(cleanFields, passphrase);
 
+    // Claim the handoff after all validation, immediately before releasing the
+    // signed fields. Two tabs must not both start payment at the same time.
+    const claim = await database.prepare(`
+      UPDATE orders SET last_payment_handoff = unixepoch()
+      WHERE id = ? AND payment_status = 'pending' AND request_digest IS ?
+        AND last_payment_handoff IS NULL
+    `).bind(reference, order.request_digest).run();
+    if (claim.meta?.changes !== 1) {
+      return json({ error: "A payment handoff has already been issued for this order. Check your order status before attempting another payment, or contact STUDIO for assistance." }, 409);
+    }
+
     return json({
       success: true,
-      action: PAYFAST_PROCESS_URL,
+      action: processUrl,
       fields: {
         ...cleanFields,
         signature,

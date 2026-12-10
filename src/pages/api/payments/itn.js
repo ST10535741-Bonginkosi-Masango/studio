@@ -6,8 +6,11 @@ import {
 
 export const prerender = false;
 
-const PAYFAST_VALIDATE_URL =
-  "https://sandbox.payfast.co.za/eng/query/validate";
+function payfastValidateUrl() {
+  if (env.PAYFAST_MODE === "live") return "https://www.payfast.co.za/eng/query/validate";
+  if (env.PAYFAST_MODE === "sandbox") return "https://sandbox.payfast.co.za/eng/query/validate";
+  return null;
+}
 
 // PayFast's published ITN IPv4 ranges.
 const PAYFAST_IP_RANGES = [
@@ -162,11 +165,9 @@ function response(status, message) {
 
 export async function POST({ request }) {
   try {
-    if (env.PAYFAST_MODE !== "sandbox") {
-      return response(
-        503,
-        "Sandbox ITN endpoint is disabled."
-      );
+    const validationUrl = payfastValidateUrl();
+    if (!validationUrl) {
+      return response(503, "PayFast ITN mode is not configured.");
     }
 
     const contentType = (
@@ -290,7 +291,7 @@ export async function POST({ request }) {
       .join("&");
 
     const validation = await fetch(
-      PAYFAST_VALIDATE_URL,
+      validationUrl,
       {
         method: "POST",
         headers: {
@@ -298,6 +299,7 @@ export async function POST({ request }) {
             "application/x-www-form-urlencoded",
         },
         body: validationBody,
+        signal: AbortSignal.timeout(10000),
       }
     );
 
@@ -380,8 +382,7 @@ export async function POST({ request }) {
       return response(400, "Payment amount mismatch.");
     }
 
-    // 7. Only COMPLETE can mark an order as paid.
-    // FAILED, PENDING and other statuses never mark it paid.
+    // Only COMPLETE can mark an order as paid. Other statuses never settle it.
     if (data.payment_status !== "COMPLETE") {
       return response(
         200,
@@ -429,9 +430,11 @@ export async function POST({ request }) {
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
         AND payment_status = 'pending'
+        AND NOT EXISTS (SELECT 1 FROM orders WHERE payment_reference = ?)
     `).bind(
       paymentReference,
-      reference
+      reference,
+      paymentReference
     ).run();
 
     if (update.meta?.changes === 0) {

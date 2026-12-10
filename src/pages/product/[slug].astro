@@ -1,48 +1,10 @@
 
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import { shopProducts } from "../../lib/shop-products.js";
 
 export function getStaticPaths() {
-  const products = [
-    {
-      slug: "print-collection-01",
-      name: "Golden Hour",
-      category: "Fine Art Photography",
-      price: 350,
-      image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1600&q=90",
-      description: "A warm landscape photograph capturing the quiet beauty of the last light of the day.",
-      story: "Golden Hour explores the relationship between light, atmosphere and the natural landscape. The photograph captures a peaceful moment as the day gradually gives way to evening."
-    },
-    {
-      slug: "print-collection-02",
-      name: "Quiet Horizons",
-      category: "Landscape Photography",
-      price: 450,
-      image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1600&q=90",
-      description: "An open landscape that brings a feeling of space, calm and perspective.",
-      story: "Quiet Horizons celebrates the beauty of open spaces. Its composition invites the viewer to pause, appreciate the surrounding environment and find stillness in the landscape."
-    },
-    {
-      slug: "print-collection-03",
-      name: "Natural Forms",
-      category: "Fine Art Photography",
-      price: 550,
-      image: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1600&q=90",
-      description: "A study of nature, texture and the understated beauty of the natural world.",
-      story: "Natural Forms is inspired by the textures, patterns and visual details found in nature. It presents the natural environment as a source of simplicity and artistic expression."
-    },
-    {
-      slug: "print-collection-04",
-      name: "Coastal Calm",
-      category: "Travel Photography",
-      price: 650,
-      image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=90",
-      description: "A coastal scene inspired by the movement, colour and openness of the ocean.",
-      story: "Coastal Calm captures the openness of the coastline and the quiet atmosphere of the sea. Its composition brings together natural colour, space and movement."
-    }
-  ];
-
-  return products.map((product) => ({
+  return shopProducts.map((product) => ({
     params: { slug: product.slug },
     props: { product }
   }));
@@ -63,7 +25,7 @@ const { product } = Astro.props;
 
     <section class="artwork">
       <div class="artwork-image">
-        <img src={product.image} alt={product.name} />
+        <img src={product.image} alt={product.imageAlt} />
       </div>
 
       <div class="artwork-information">
@@ -141,51 +103,54 @@ const { product } = Astro.props;
 
   sizeSelect.addEventListener("change", updatePrice);
 
-  document.querySelector("#add-to-cart").addEventListener("click", () => {
+  document.querySelector("#add-to-cart").addEventListener("click", async () => {
     const quantity = Number(quantityInput.value);
+    const size = sizeSelect.value;
+    const price = selectedPrice();
 
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
       message.textContent = "Please enter a quantity between 1 and 20.";
       return;
     }
 
-    let cart = [];
-
     try {
-      const stored = JSON.parse(localStorage.getItem("studio-cart") || "[]");
-      if (Array.isArray(stored)) cart = stored;
-    } catch {
-      cart = [];
-    }
+      await window.studioCart.update(({ items: cart }) => {
+        const existing = cart.find(
+          item => item.slug === product.slug && item.size === size
+        );
 
-    const size = sizeSelect.value;
-    const existing = cart.find(
-      item => item.slug === product.slug && item.size === size
-    );
+        if (existing) {
+          const nextQuantity = Number(existing.quantity) + quantity;
 
-    if (existing) {
-      const nextQuantity = Number(existing.quantity) + quantity;
+          if (!Number.isInteger(Number(existing.quantity)) || nextQuantity > 20) {
+            throw new RangeError("Maximum quantity is 20 for each print size. Please reduce the quantity in your cart first.");
+          }
 
-      if (!Number.isInteger(Number(existing.quantity)) || nextQuantity > 20) {
-        message.textContent = "Maximum quantity is 20 for each print size. Please reduce the quantity in your cart first.";
-        return;
-      }
+          existing.quantity = nextQuantity;
+          existing.price = price;
+        } else {
+          cart.push({
+            slug: product.slug,
+            name: product.name,
+            image: product.image,
+            size,
+            price,
+            quantity
+          });
+        }
 
-      existing.quantity = nextQuantity;
-      existing.price = selectedPrice();
-    } else {
-      cart.push({
-        slug: product.slug,
-        name: product.name,
-        image: product.image,
-        size,
-        price: selectedPrice(),
-        quantity
       });
+    } catch (error) {
+      message.textContent = error instanceof RangeError ? error.message : "Your cart could not be saved in this browser.";
+      if (error?.code === "invalid_cart") {
+        message.textContent = error.message;
+        const repair = document.createElement("a");
+        repair.href = "/cart/";
+        repair.textContent = " Repair your saved cart";
+        message.append(repair);
+      }
+      return;
     }
-
-    localStorage.setItem("studio-cart", JSON.stringify(cart));
-
     message.textContent = "Added to your cart successfully.";
   });
 
@@ -204,12 +169,12 @@ const { product } = Astro.props;
     flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 40px;
-    color: #77736b;
-    font-size: 12px;
+    color: var(--muted);
+    font-size: 0.75rem;
   }
 
   .breadcrumb a:hover {
-    color: #24231f;
+    color: var(--text);
   }
 
   .artwork {
@@ -235,28 +200,28 @@ const { product } = Astro.props;
   }
 
   .eyebrow {
-    font-size: 10px;
+    font-size: 0.625rem;
     letter-spacing: 3px;
-    color: #77736b;
+    color: var(--muted);
   }
 
   h1 {
     font-family: "Playfair Display", serif;
-    font-size: clamp(42px, 5vw, 65px);
+    font-size: clamp(2.625rem, 5vw, 4.0625rem);
     font-weight: 400;
     line-height: 1.1;
     margin: 22px 0 15px;
   }
 
   .category {
-    color: #77736b;
-    font-size: 13px;
+    color: var(--muted);
+    font-size: 0.8125rem;
   }
 
   .description {
     margin: 35px 0;
-    color: #68665f;
-    font-size: 14px;
+    color: var(--muted);
+    font-size: 0.875rem;
     line-height: 1.9;
   }
 
@@ -266,7 +231,7 @@ const { product } = Astro.props;
   }
 
   .purchase-heading {
-    font-size: 10px;
+    font-size: 0.625rem;
     letter-spacing: 2px;
     margin-bottom: 25px;
   }
@@ -276,11 +241,11 @@ const { product } = Astro.props;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 25px;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .price-container strong {
-    font-size: 22px;
+    font-size: 1.375rem;
     font-weight: 500;
   }
 
@@ -291,7 +256,7 @@ const { product } = Astro.props;
   .field label {
     display: block;
     margin-bottom: 10px;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 
   .field select,
@@ -300,7 +265,7 @@ const { product } = Astro.props;
     padding: 14px;
     background: transparent;
     border: 1px solid #d8d4ca;
-    color: #24231f;
+    color: var(--text);
     font: inherit;
   }
 
@@ -311,28 +276,33 @@ const { product } = Astro.props;
     color: white;
     border: 1px solid #25241f;
     cursor: pointer;
-    font-size: 11px;
+    font-size: 0.6875rem;
     letter-spacing: 1.5px;
     transition: 0.3s ease;
   }
 
   .add-button:hover {
     background: transparent;
-    color: #25241f;
+    color: var(--text);
   }
 
   .message {
     min-height: 20px;
-    color: #68665f;
-    font-size: 12px;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  .message a {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
   }
 
   .purchase-note {
     border-top: 1px solid #e7e4dc;
     margin-top: 25px;
     padding-top: 15px;
-    color: #77736b;
-    font-size: 11px;
+    color: var(--muted);
+    font-size: 0.6875rem;
     line-height: 1.6;
   }
 
@@ -345,7 +315,7 @@ const { product } = Astro.props;
 
   .artwork-footer h2 {
     font-family: "Playfair Display", serif;
-    font-size: 38px;
+    font-size: 2.375rem;
     font-weight: 400;
     margin: 15px 0 25px;
   }
@@ -354,7 +324,7 @@ const { product } = Astro.props;
     display: inline-block;
     padding-bottom: 7px;
     border-bottom: 1px solid #24231f;
-    font-size: 11px;
+    font-size: 0.6875rem;
     letter-spacing: 1px;
   }
 

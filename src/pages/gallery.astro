@@ -1,12 +1,77 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 
-const photography = Array.from({ length: 30 }, (_, index) => ({
+const photography = [
+  "Nine warm-toned portrait frames arranged as a contact sheet",
+  "A smiling face cropped at the edge of overlapping amber portraits",
+  "Two overlapping faces in soft amber light",
+  "Smiling person in a white tank top casting a shadow on a gold wall",
+  "Three impressions of a face against a dark background",
+  "Performer in red trousers standing behind a black and red guitar",
+  "Blurred guitarist dressed in red against a red wall",
+  "Two performers beside a guitar in front of a red wall",
+  "Two overlapping views of a person in pink crossing a lawn",
+  "Close-up of a person in a pink shirt reaching toward the lens",
+  "Person in a pink shirt walking away across the grass",
+  "Woman in a gold dress framed by an open car door",
+  "Woman in a gold dress reflected in a window dotted with lights",
+  "Woman in a gold dress holding hands with someone in a dark suit",
+  "Layered portrait of a smiling woman holding a flower to her cheek",
+  "Seated person in a white tank top beneath a round wall sign",
+  "Cyclist in a white shirt on a wooded path",
+  "Side view of a cyclist resting on a white bicycle beside trees",
+  "Winged figure wearing layered necklaces against a dark background",
+  "Profile of a seated figure with white wings beneath a tree branch",
+  "Figure in white standing beneath a wide cloudy sky",
+  "Person crouching beside water in an open field",
+  "Sunlit close-up of a person wearing white wings",
+  "Winged figure crouching beside a stream",
+  "Figure dressed in white curling forward on a rock",
+  "Layered silhouettes beside a colourful painted wall",
+  "Woman in a long red gown leaning on a metal railing",
+  "Woman in a red gown posing beside a glass balustrade",
+  "Seated figure with white wings looking back beneath branches",
+  "Blurred figure reaching over a mixing desk"
+].map((alt, index) => ({
+  alt,
   src: `/images/portfolio/1.${index + 1}.jpeg`,
   number: String(index + 1).padStart(2, "0")
 }));
 
-const doubleExposure = Array.from({ length: 31 }, (_, index) => ({
+const doubleExposure = [
+  "Overlapping silhouettes of children on a sunlit playing surface",
+  "Pale layered portrait with a standing figure seen from behind",
+  "Trees and foliage superimposed over figures on grass",
+  "Two views of a child against reddish earth",
+  "Overlapping children reaching toward the camera against red earth",
+  "Close-up of a performer layered with red fabric and diagonal lines",
+  "Performer in dark clothing overlapped by the South African flag",
+  "Two figures layered across a wooded, grassy setting",
+  "Seated performer overlaid with the colours of the South African flag",
+  "Layered performer and flag against horizontal metal slats",
+  "Figures in white shirts repeated among trees",
+  "Overlapping figures standing beneath a leafy canopy",
+  "Dark portrait broken up by patches of red and green",
+  "Two views of a performer draped in a multicoloured flag",
+  "Repeated figures in white moving across a field",
+  "Layered outdoor portraits with arms extended beneath trees",
+  "Performer leaning forward beneath streaks of red light",
+  "Two views of a flag-draped performer against metal slats",
+  "A pale silhouette layered across a crouching performer",
+  "Flag colours and overlapping figures near the ground",
+  "Repeated views of a person in pink moving across a lawn",
+  "Hand reaching toward the lens overlaid with red patterned fabric",
+  "Guitar and figures layered with green foliage",
+  "Group portrait overlaid with bright flag colours",
+  "Standing figures layered beneath red, white and green",
+  "Person holding a flag beneath its green and gold chevron",
+  "Blurred figure beneath a vivid green, gold and black chevron",
+  "Seated figure superimposed on clouds and branches",
+  "Silhouettes of a moving figure layered above a railing",
+  "Overlapping portraits of a person in a black top near a cream wall",
+  "Faded overlapping musicians and drums framed in white"
+].map((alt, index) => ({
+  alt,
   src: `/images/portfolio/2.${index + 1}.jpeg`,
   number: String(index + 1).padStart(2, "0")
 }));
@@ -21,9 +86,14 @@ const doubleExposure = Array.from({ length: 31 }, (_, index) => ({
     <h1>Selected <em>work.</em></h1>
     <p>A collection of portraits, moments and layered perspectives. Take your time with each frame.</p>
     <div class="intro-meta"><span>61 PHOTOGRAPHS</span><span>02 COLLECTIONS</span></div>
+    <div class="gallery-filters" role="group" aria-label="Filter gallery by collection" hidden>
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="photography" aria-pressed="false">Photography</button>
+      <button type="button" data-filter="double-exposure" aria-pressed="false">Double Exposure</button>
+    </div>
   </section>
 
-  <section class="collection-section" aria-labelledby="photography-heading">
+  <section class="collection-section" data-collection="photography" aria-labelledby="photography-heading">
     <div class="collection-heading">
       <div><span class="eyebrow">01 / The collection</span><h2 id="photography-heading">Photography</h2></div>
       <p>Portraits, people and moments captured along the way.</p>
@@ -31,14 +101,14 @@ const doubleExposure = Array.from({ length: 31 }, (_, index) => ({
     <div class="photo-grid">
       {photography.map((item) => (
         <figure class="photo-card">
-          <div class="photo-frame"><img src={item.src} alt={`STUDIO photography, image ${item.number}`} loading="lazy" decoding="async" /></div>
+          <div class="photo-frame"><img src={item.src} alt={item.alt} loading="lazy" decoding="async" /></div>
           <figcaption><span>PHOTOGRAPHY</span><span>{item.number}</span></figcaption>
         </figure>
       ))}
     </div>
   </section>
 
-  <section class="double-section" aria-labelledby="double-heading">
+  <section class="double-section" data-collection="double-exposure" aria-labelledby="double-heading">
     <div class="double-intro">
       <span class="eyebrow">02 / Experimental series</span>
       <h2 id="double-heading">Double Exposure <em>Work.</em></h2>
@@ -48,7 +118,7 @@ const doubleExposure = Array.from({ length: 31 }, (_, index) => ({
     <div class="double-grid">
       {doubleExposure.map((item) => (
         <figure class="photo-card double-card">
-          <div class="photo-frame"><img src={item.src} alt={`Double Exposure Work, image ${item.number}`} loading="lazy" decoding="async" /></div>
+          <div class="photo-frame"><img src={item.src} alt={item.alt} loading="lazy" decoding="async" /></div>
           <figcaption><span>DOUBLE EXPOSURE</span><span>{item.number}</span></figcaption>
         </figure>
       ))}
@@ -62,34 +132,63 @@ const doubleExposure = Array.from({ length: 31 }, (_, index) => ({
   </section>
 </BaseLayout>
 
+<script>
+  const filters = document.querySelector(".gallery-filters");
+  const buttons = document.querySelectorAll(".gallery-filters button");
+  const collections = document.querySelectorAll("[data-collection]");
+
+  if (filters instanceof HTMLElement) filters.hidden = false;
+
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!(button instanceof HTMLElement)) return;
+      const selected = button.dataset.filter;
+      buttons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+      collections.forEach((collection) => {
+        if (collection instanceof HTMLElement) {
+          collection.hidden = selected !== "all" && collection.dataset.collection !== selected;
+        }
+      });
+    });
+  });
+</script>
+
 <style>
   .gallery-intro { padding:100px 9% 75px; border-bottom:1px solid var(--border); }
-  .gallery-intro h1 { margin:20px 0 15px; font-size:clamp(58px,9vw,112px); line-height:.98; letter-spacing:-3px; }
-  .gallery-intro h1 em,.double-intro h2 em { color:#a54c3c; font-weight:400; }
-  .gallery-intro > p { max-width:540px; color:var(--muted); font-size:15px; line-height:1.9; }
-  .intro-meta { display:flex; gap:35px; margin-top:45px; color:var(--muted); font-size:10px; letter-spacing:1.8px; }
+  .gallery-intro h1 { margin:20px 0 15px; font-size:clamp(3.625rem,9vw,7rem); line-height:.98; letter-spacing:-3px; }
+  .gallery-intro h1 em,.double-intro h2 em { color:var(--gallery-accent, #a54c3c); font-weight:400; }
+  .double-intro { --gallery-accent: #e1917e; }
+  @media (prefers-color-scheme: dark) {
+    .gallery-intro { --gallery-accent: #e1917e; }
+  }
+  .gallery-intro > p { max-width:540px; color:var(--muted); font-size:0.9375rem; line-height:1.9; }
+  .intro-meta { display:flex; gap:35px; margin-top:45px; color:var(--muted); font-size:0.625rem; letter-spacing:1.8px; }
+  .gallery-filters:not([hidden]) { display:flex; flex-wrap:wrap; gap:10px; margin-top:35px; }
+  .gallery-filters button { padding:11px 18px; border:1px solid var(--border); background:transparent; color:var(--text); font:inherit; font-size:0.6875rem; letter-spacing:1px; cursor:pointer; }
+  .gallery-filters button[aria-pressed="true"] { background:var(--dark); border-color:var(--dark); color:var(--background); }
+  .gallery-filters button:focus-visible { outline:2px solid var(--gallery-accent, #a54c3c); outline-offset:3px; }
   .collection-section { padding:85px 9% 105px; }
   .collection-heading { display:flex; align-items:end; justify-content:space-between; gap:30px; margin-bottom:35px; }
-  .collection-heading h2 { margin:12px 0 0; font-size:clamp(36px,5vw,56px); }
-  .collection-heading > p { max-width:300px; margin:0 0 7px; color:var(--muted); font-size:13px; line-height:1.8; }
+  .collection-heading h2 { margin:12px 0 0; font-size:clamp(2.25rem,5vw,3.5rem); }
+  .collection-heading > p { max-width:300px; margin:0 0 7px; color:var(--muted); font-size:0.8125rem; line-height:1.8; }
   .photo-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:35px 18px; }
   .photo-card { min-width:0; margin:0; }
   .photo-frame { overflow:hidden; background:#e8e4dc; }
   .photo-frame img { display:block; width:100%; height:clamp(280px,34vw,470px); object-fit:cover; transition:transform .7s cubic-bezier(.2,.7,.2,1); }
   .photo-card:hover .photo-frame img { transform:scale(1.035); }
-  .photo-card figcaption { display:flex; justify-content:space-between; gap:12px; padding-top:12px; color:var(--muted); font-size:9px; letter-spacing:1.4px; }
+  .photo-card figcaption { display:flex; justify-content:space-between; gap:12px; padding-top:12px; color:var(--muted); font-size:0.5625rem; letter-spacing:1.4px; }
   .double-section { padding:95px 9% 110px; background:#24231f; color:#f8f7f3; }
   .double-intro { max-width:700px; margin:0 auto 55px; text-align:center; }
   .double-intro .eyebrow { color:#b8b1a6; }
-  .double-intro h2 { margin:18px 0; font-size:clamp(43px,6vw,72px); line-height:1.08; }
-  .double-intro > p { max-width:560px; margin:0 auto; color:#c5c0b7; font-size:14px; line-height:1.9; }
-  .series-count { display:block; margin-top:30px; color:#c5c0b7; font-size:9px; letter-spacing:2px; }
-  .series-count span { padding:0 8px; color:#a54c3c; }
+  .double-intro h2 { margin:18px 0; font-size:clamp(2.6875rem,6vw,4.5rem); line-height:1.08; }
+  .double-intro > p { max-width:560px; margin:0 auto; color:#c5c0b7; font-size:0.875rem; line-height:1.9; }
+  .series-count { display:block; margin-top:30px; color:#c5c0b7; font-size:0.5625rem; letter-spacing:2px; }
+  .series-count span { padding:0 8px; color:var(--gallery-accent); }
   .double-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:35px 18px; }
   .double-card .photo-frame { background:#39372f; }
   .double-card figcaption { color:#b8b1a6; }
   .gallery-end { padding:95px 20px; text-align:center; }
-  .gallery-end h2 { margin:18px auto 28px; font-size:clamp(36px,5vw,56px); }
+  .gallery-end h2 { margin:18px auto 28px; font-size:clamp(2.25rem,5vw,3.5rem); }
   @media(max-width:850px) {
     .gallery-intro { padding:75px 7% 55px; }
     .collection-section,.double-section { padding:70px 7% 80px; }

@@ -1,3 +1,4 @@
+import { orderCredential } from "../../../lib/order-access.js";
 
 import { env } from "cloudflare:workers";
 
@@ -13,7 +14,7 @@ function json(data, status = 200) {
   });
 }
 
-export async function GET({ params }) {
+export async function GET({ request, params }) {
   try {
     const reference = params.reference;
 
@@ -36,11 +37,14 @@ export async function GET({ params }) {
         total_amount,
         currency,
         payment_status,
+        request_digest,
+        customer_name, customer_email, customer_phone, customer_notes,
+        delivery_address, delivery_suburb, delivery_city, delivery_province, delivery_postal_code,
         fulfilment_status
       FROM orders
-      WHERE id = ?
+      WHERE id = ? AND checkout_key = ?
       LIMIT 1
-    `).bind(reference).first();
+    `).bind(reference, orderCredential(request, reference)).first();
 
     if (!order) {
       return json({ error: "Order not found." }, 404);
@@ -75,6 +79,17 @@ export async function GET({ params }) {
       paymentStatus: order.payment_status,
       fulfilmentStatus: order.fulfilment_status,
       items,
+      ...(order.payment_status === "pending" && new URL(request.url).searchParams.get("review") === "delivery" ? {
+        deliveryReview: {
+          digest: order.request_digest,
+          details: [
+            ["Name", order.customer_name], ["Email", order.customer_email], ["Phone", order.customer_phone],
+            ["Address", order.delivery_address], ["Suburb", order.delivery_suburb], ["City", order.delivery_city],
+            ["Province", order.delivery_province], ["Postal code", order.delivery_postal_code],
+            ["Delivery notes", order.customer_notes],
+          ],
+        },
+      } : {}),
     });
 
   } catch (error) {
