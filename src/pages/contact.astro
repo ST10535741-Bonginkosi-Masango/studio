@@ -29,7 +29,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         <div class="information-item">
           <span>EMAIL</span>
-          <p>hello@example.com</p>
+          <p>Contact email to be configured.</p>
         </div>
 
         <div class="information-item">
@@ -109,7 +109,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             ></textarea>
           </label>
 
-          <button type="submit">SEND MESSAGE</button>
+          <button type="submit" disabled>SEND MESSAGE</button>
 
           <p id="form-message" role="status" aria-live="polite"></p>
         </form>
@@ -119,18 +119,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 </BaseLayout>
 
 <script>
-  const form = document.querySelector("#contact-form");
   const message = document.querySelector("#form-message");
 
-  if (form instanceof HTMLFormElement && message) {
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-
-      message.textContent =
-        "Thank you for your enquiry. This is a demonstration form, so your message has not actually been sent.";
-
-      form.reset();
-    });
+  if (message) {
+    message.textContent =
+      "Online enquiries are temporarily unavailable while the contact email service is being configured. Please check back soon.";
   }
 </script>
 
@@ -290,7 +283,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     background: #555149;
   }
 
-  #form-message {
+  .contact-form button:disabled {\n    opacity: .55;\n    cursor: not-allowed;\n  }\n\n  #form-message {
     font-size: 12px;
     line-height: 1.8;
     color: #68665f;
