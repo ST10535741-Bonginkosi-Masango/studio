@@ -162,6 +162,7 @@ test("browser recovery UI persists only the order reference and blocks a second 
   const cart = readFileSync(new URL("../src/pages/cart.astro",import.meta.url),"utf8");
   const confirmation = readFileSync(new URL("../src/pages/order-confirmation.astro",import.meta.url),"utf8");
   assert.match(checkout,/studio-pending-order-reference/);
+  assert.match(checkout,/Do not try to pay again/);
   assert.match(cart,/pending-order-status/);
   assert.match(confirmation,/order\.paymentHandoffIssued/);
   assert.match(confirmation,/Do not retry or create another payment/);
