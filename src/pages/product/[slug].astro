@@ -52,7 +52,7 @@ const { product } = Astro.props;
 ---
 
 <BaseLayout title={`${product.name} | STUDIO.`} description={product.description}>
-  <main class="artwork-page">
+  <div class="artwork-page">
     <div class="breadcrumb">
       <a href="/">Home</a>
       <span>/</span>
@@ -121,7 +121,7 @@ const { product } = Astro.props;
       <h2>Continue exploring.</h2>
       <a href="/gallery/" class="back-link">RETURN TO THE GALLERY →</a>
     </section>
-  </main>
+  </div>
 </BaseLayout>
 
 <script define:vars={{ product }}>
