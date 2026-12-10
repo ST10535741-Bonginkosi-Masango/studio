@@ -59,6 +59,6 @@ test("calculates multiple line items and ignores browser-supplied prices", () =>
     { slug: "print-collection-03", size: "A3", quantity: 1, unitPrice: 0 },
   ]);
 
-  assert.equal(result.total, 1250);
+  assert.equal(result.total, 1400);
   assert.deepEqual(result.items.map((item) => item.unitPrice), [350, 700]);
 });
