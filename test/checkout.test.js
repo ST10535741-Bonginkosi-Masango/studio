@@ -141,6 +141,47 @@ test("recovery returns the saved snapshot even when a print is removed or repric
   }
 });
 
+test("PayFast hosted-payment signature follows documented field order and encoding", async () => {
+  const db = setup();
+  const previousPassphrase = env.PAYFAST_PASSPHRASE;
+  env.PAYFAST_PASSPHRASE = "test passphrase";
+  try {
+    const created = await order(request({ customer, items }));
+    const { reference, acceptedDigest } = (await created.json()).order;
+    const response = await payment(request({ reference, acceptedDigest }));
+    assert.equal(response.status, 200);
+
+    const { fields } = await response.json();
+    const fieldNames = Object.keys(fields).filter((name) => name !== "signature");
+    assert.deepEqual(fieldNames, [
+      "merchant_id", "merchant_key", "return_url", "cancel_url", "notify_url",
+      "name_first", "name_last", "email_address", "m_payment_id", "amount", "item_name",
+    ]);
+
+    const encode = (value) => encodeURIComponent(String(value).trim())
+      .replace(/[!'()*~]/g, (character) =>
+        `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+      )
+      .replace(/%20/g, "+");
+    const parameterString = fieldNames
+      .map((name) => `${name}=${encode(fields[name])}`)
+      .concat("passphrase=test+passphrase")
+      .join("&");
+
+    assert.equal(
+      fields.signature,
+      createHash("md5").update(parameterString, "utf8").digest("hex")
+    );
+    assert.equal(
+      db.prepare("SELECT last_payment_handoff FROM orders WHERE id = ?").get(reference).last_payment_handoff !== null,
+      true
+    );
+  } finally {
+    if (previousPassphrase === undefined) delete env.PAYFAST_PASSPHRASE;
+    else env.PAYFAST_PASSPHRASE = previousPassphrase;
+  }
+});
+
 test("payment creation will not claim a handoff using a stale customer snapshot",async()=>{
   const db=setup();
   const reference=(await (await order(request({customer,items}))).json()).order.reference;
