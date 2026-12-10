@@ -62,7 +62,7 @@ test("a lost creation response and changed-payload retry leave exactly one compl
   assert.equal((await payment(request({reference:ref,acceptedDigest}))).status,409);
   const accepted = (await updates[0].json()).order.acceptedDigest;
   assert.equal((await payment(request({reference:ref,acceptedDigest:accepted}))).status,200);
-  assert.equal((await payment(request({reference:ref}))).status,409);
+  assert.equal((await payment(request({reference:ref,acceptedDigest:accepted}))).status,409);
   db.prepare("update orders set last_payment_handoff = unixepoch() - 121 where id = ?").run(ref);
   assert.equal((await payment(request({reference:ref,acceptedDigest:accepted}))).status,200);
   assert.equal((await order(request({customer,items},key))).status,409);
