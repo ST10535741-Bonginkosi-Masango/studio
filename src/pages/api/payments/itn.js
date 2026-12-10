@@ -436,17 +436,25 @@ export async function POST({ request }) {
 
     if (update.meta?.changes === 0) {
       const latestOrder = await database.prepare(`
-        SELECT payment_status
+        SELECT payment_status, payment_reference
         FROM orders
         WHERE id = ?
         LIMIT 1
       `).bind(reference).first();
 
-      if (latestOrder?.payment_status === "paid") {
-        return response(
-          200,
-          "Payment already recorded."
-        );
+      if (
+        latestOrder?.payment_status === "paid" &&
+        latestOrder.payment_reference === paymentReference
+      ) {
+        return response(200, "Payment already recorded.");
+      }
+
+      if (
+        latestOrder?.payment_status === "paid" &&
+        latestOrder.payment_reference !== paymentReference
+      ) {
+        console.error("Concurrent ITN payment reference mismatch:", reference);
+        return response(409, "Payment reference mismatch.");
       }
 
       return response(
