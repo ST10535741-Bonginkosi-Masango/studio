@@ -13,6 +13,7 @@ const sizePrices = SIZE_SURCHARGES;
 
     <p id="cleanup-warning" role="status" hidden>Your saved order may still have items in this cart. Review it before checking out again.</p>
     <a id="saved-order" class="text-link" href="/checkout/" hidden>Review your saved order</a>
+    <a id="pending-order-status" class="text-link" href="/order-confirmation/" hidden>Check your saved order payment status</a>
     <div id="cart-repair" hidden>
       <p>Some saved cart data could not be read. Repair your cart to keep the items that can be recovered.</p>
       <button type="button" id="repair-cart">Repair saved cart</button>
@@ -96,8 +97,14 @@ const sizePrices = SIZE_SURCHARGES;
   function render() {
     try {
       const cleanupDue = sessionStorage.getItem("studio-cart-reconciliation");
+      const tabPending = sessionStorage.getItem("studio-pending-order");
+      const durablePending = localStorage.getItem("studio-pending-order-reference");
+      const pendingReference = tabPending || durablePending;
       document.querySelector("#cleanup-warning").hidden = !cleanupDue;
-      document.querySelector("#saved-order").hidden = !(cleanupDue || sessionStorage.getItem("studio-pending-order") || sessionStorage.getItem("studio-checkout-attempt"));
+      document.querySelector("#saved-order").hidden = !(cleanupDue || tabPending || sessionStorage.getItem("studio-checkout-attempt"));
+      const pendingLink = document.querySelector("#pending-order-status");
+      pendingLink.hidden = !pendingReference;
+      if (pendingReference) pendingLink.href = "/order-confirmation/?reference=" + encodeURIComponent(pendingReference);
     } catch { /* Cart browsing can continue without tab storage. */ }
     const cart = readCart();
     itemsElement.replaceChildren();
