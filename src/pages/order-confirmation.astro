@@ -218,7 +218,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         reviewedDigest = order.deliveryReview?.digest;
         const needsReview = reviewedDigest !== getTabValue(acceptanceKey);
-        reviewSection.hidden = !reviewedDigest || !needsReview;
+        reviewSection.hidden = order.paymentHandoffIssued || !reviewedDigest || !needsReview;
         deliveryDetails.replaceChildren();
         for (const [label, value] of order.deliveryReview?.details ?? []) {
           if (!value) continue;
