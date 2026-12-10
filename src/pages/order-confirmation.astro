@@ -79,7 +79,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   async function retryPayment() {
-    const acceptedDigest = sessionStorage.getItem(acceptanceKey);
+    const acceptedDigest = sessionStorage.getItem(acceptanceKey) || reviewedDigest;
     if (!reference || !acceptedDigest || retryButton.hidden) return;
 
     retryButton.disabled = true;
@@ -229,7 +229,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   confirmButton.addEventListener("click", () => {
     if (reviewSection.hidden || !reviewedDigest) return;
-    sessionStorage.setItem(acceptanceKey, reviewedDigest);
+    try {
+      sessionStorage.setItem(acceptanceKey, reviewedDigest);
+    } catch {
+      note.textContent = "Your confirmation could not be saved in this tab. You can continue now, but may need to review these details again after reloading.";
+    }
     reviewSection.hidden = true;
     retryButton.hidden = false;
     retryButton.disabled = false;
