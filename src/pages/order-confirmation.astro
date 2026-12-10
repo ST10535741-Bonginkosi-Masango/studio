@@ -79,7 +79,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   async function retryPayment() {
-    const acceptedDigest = sessionStorage.getItem(acceptanceKey) || reviewedDigest;
+    let acceptedDigest = reviewedDigest;
+    try { acceptedDigest = sessionStorage.getItem(acceptanceKey) || reviewedDigest; }
+    catch { /* The reviewed digest remains available in memory for this page. */ }
     if (!reference || !acceptedDigest || retryButton.hidden) return;
 
     retryButton.disabled = true;
