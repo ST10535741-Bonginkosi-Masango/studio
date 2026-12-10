@@ -11,6 +11,9 @@ const {
   title = "STUDIO. | Art & Photography",
   description = "Discover fine art photography and carefully curated photographic prints."
 } = Astro.props;
+
+const currentPath = Astro.url.pathname;
+const isCurrentPage = (path: string) => currentPath === path || (path !== "/" && currentPath === `${path}/`);
 ---
 
 <!doctype html>
@@ -33,20 +36,22 @@ const {
   </head>
 
   <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
     <header class="site-header">
       <a class="logo" href="/">STUDIO.</a>
 
       <nav class="site-nav" aria-label="Main navigation">
-        <a href="/">Home</a>
-        <a href="/gallery/">Gallery</a>
-        <a href="/shop/">Shop</a>
-        <a href="/about/">About</a>
-        <a href="/contact/">Contact</a>
-        <a href="/cart/">Cart</a>
+        <a href="/" aria-current={isCurrentPage("/") ? "page" : undefined}>Home</a>
+        <a href="/gallery/" aria-current={isCurrentPage("/gallery") ? "page" : undefined}>Gallery</a>
+        <a href="/shop/" aria-current={isCurrentPage("/shop") ? "page" : undefined}>Shop</a>
+        <a href="/about/" aria-current={isCurrentPage("/about") ? "page" : undefined}>About</a>
+        <a href="/contact/" aria-current={isCurrentPage("/contact") ? "page" : undefined}>Contact</a>
+        <a href="/cart/" aria-current={isCurrentPage("/cart") ? "page" : undefined}>Cart</a>
       </nav>
     </header>
 
-    <main>
+    <main id="main-content" tabindex="-1">
       <slot />
     </main>
 

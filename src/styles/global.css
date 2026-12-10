@@ -444,3 +444,30 @@ select:focus-visible {
   }
   ::selection { background: #635948; }
 }
+
+
+/* PR #8: keyboard skip navigation and current page state */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 12px 16px;
+  background: var(--dark);
+  color: var(--background);
+  transform: translateY(-160%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.site-nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+
+main:focus {
+  outline: none;
+}
