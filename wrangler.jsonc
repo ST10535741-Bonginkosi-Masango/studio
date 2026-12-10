@@ -1,7 +1,7 @@
 
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "websitesim",
+  "name": "studio",
   "main": "@astrojs/cloudflare/entrypoints/server",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": [
@@ -17,7 +17,7 @@
   },
   "vars": {
     "PAYFAST_MODE": "sandbox",
-    "PAYFAST_SITE_URL": "https://websitesim.freddtheai.workers.dev"
+    "PAYFAST_SITE_URL": "https://studio.freddtheai.workers.dev"
   },
   "kv_namespaces": [
     {
