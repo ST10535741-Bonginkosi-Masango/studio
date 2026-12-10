@@ -28,6 +28,20 @@ function setup() {
   return db;
 }
 const cookies=new Map();
+
+test("obsolete keyless checkout pages are rejected before saving an unpayable order", async () => {
+  const db = setup();
+  const response = await createOrder({
+    request: new Request(origin, {
+      method: "POST",
+      headers: {origin, "Content-Type": "application/json"},
+      body: JSON.stringify({customer,items}),
+    }),
+  });
+
+  assert.equal(response.status,409);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM orders").get().n,0);
+});
 async function order(context) {
   const response=await createOrder(context);
   if(response.ok) {
