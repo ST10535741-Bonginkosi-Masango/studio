@@ -1,0 +1,36 @@
+
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "studio",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    "global_fetch_strictly_public",
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "PAYFAST_MODE": "live",
+    "PAYFAST_SITE_URL": "https://studio.freddtheai.workers.dev"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "SESSION",
+      "id": "b6bc2e3921dd47f3966da53db14ecdc2"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "studio_orders",
+      "database_name": "studio-orders",
+      "database_id": "60ed20e6-1b6c-4e8a-929e-f9fd583d962e",
+      "migrations_dir": "./migrations"
+    }
+  ]
+}
