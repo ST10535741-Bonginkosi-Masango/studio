@@ -528,6 +528,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         sessionStorage.setItem(CART_DUE, reference);
         sessionStorage.setItem(PENDING_KEY, reference);
+        try { localStorage.setItem(DURABLE_PENDING_KEY, reference); }
+        catch { errorElement.textContent = "Your order is saved in this tab, but this browser could not save its recovery link. Keep the order status page open."; }
         sessionStorage.removeItem(ATTEMPT);
         sessionStorage.removeItem(DRAFT);
         form.reset();
