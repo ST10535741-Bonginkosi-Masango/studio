@@ -148,8 +148,8 @@ export async function POST({ request }) {
       return json({ error: "Order not found." }, 404);
     }
 
-    if (body.acceptedDigest !== undefined && body.acceptedDigest !== order.request_digest) {
-      return json({ error: "The saved delivery details changed. Contact STUDIO to confirm your order before paying." }, 409);
+    if (!order.request_digest || body.acceptedDigest !== order.request_digest) {
+      return json({ error: "Review and confirm the saved delivery details before paying.", code: "delivery_review_required" }, 409);
     }
 
     if (order.payment_status !== "pending") {

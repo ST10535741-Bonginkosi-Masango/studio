@@ -142,6 +142,13 @@ const { product } = Astro.props;
       });
     } catch (error) {
       message.textContent = error instanceof RangeError ? error.message : "Your cart could not be saved in this browser.";
+      if (error?.code === "invalid_cart") {
+        message.textContent = error.message;
+        const repair = document.createElement("a");
+        repair.href = "/cart/";
+        repair.textContent = " Repair your saved cart";
+        message.append(repair);
+      }
       return;
     }
     message.textContent = "Added to your cart successfully.";

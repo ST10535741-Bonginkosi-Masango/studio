@@ -281,8 +281,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     renderItems(order.items);
     totalElement.textContent = money(order.total);
 
-    submitButton.disabled = false;
-    submitButton.textContent = "Retry payment";
+    const accepted = sessionStorage.getItem("studio-accepted:" + order.reference);
+    submitButton.disabled = !accepted;
+    submitButton.textContent = accepted ? "Retry payment" : "Review delivery details first";
   }
 
   const CART_DUE = "studio-cart-reconciliation";
@@ -357,16 +358,23 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   async function startPayment(reference) {
+    const acceptedDigest = sessionStorage.getItem("studio-accepted:" + reference);
+    if (!acceptedDigest) throw new Error("Open your order status to review and confirm delivery details.");
     const response = await fetch("/api/payments/create", {
       method: "POST",
       signal: AbortSignal.timeout(15000),
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ reference, acceptedDigest: sessionStorage.getItem("studio-accepted:" + reference) ?? undefined }),
+      body: JSON.stringify({ reference, acceptedDigest }),
     });
 
     const result = await response.json();
+    if (result.code === "delivery_review_required") {
+      sessionStorage.removeItem("studio-accepted:" + reference);
+      location.assign("/order-confirmation/?reference=" + encodeURIComponent(reference));
+      return;
+    }
 
     if (!response.ok || !result.success) {
       throw new Error(
@@ -477,8 +485,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         deliveryRevision = orderResponse.status === 409 && Number.isSafeInteger(orderResult.revision)
           ? orderResult.revision : null;
         if (!orderResponse.ok || !orderResult.success) {
-          if (!priorAttempt && orderResponse.status === 400) {
+          if (orderResponse.status === 400 && orderResult.attempt === "unsaved") {
             unsaved = true;
+            sessionStorage.setItem(DRAFT, JSON.stringify(customer));
             sessionStorage.removeItem(ATTEMPT);
             renderCart();
           }

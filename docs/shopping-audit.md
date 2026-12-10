@@ -61,7 +61,27 @@ Follow-up checks: 13 tests passed, the production build passed, local D1 applied
 
 Hosted PayFast behavior, physical-device rotation, and production migration checks remain unverified.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:cb80f123f0055ce3035e5f70eb5ee848162c3fc075a852b3d8a3c02e9c7d6822 -->
+
+## PR #7 review follow-up
+
+- Fresh receipt tabs use the guest cookie to retrieve a private, uncached delivery snapshot. They show the saved details and require confirmation before enabling payment. A correction that lands after review invalidates the digest and sends the shopper back to review. Order status without the review option still omits delivery and contact data.
+- Cart items and reconciliation history are stored separately from the legacy key. The new cart imports added quantities from old product tabs and preserves the new cart when a legacy writer replaces its own key. Reload old pages for removal and quantity editing. The repair action retains readable items and reconciliation records and runs under the cart lock.
+- Apply migration `0005_rejected_checkout_keys.sql` after `0002`–`0004` before enabling these handlers. A database trigger fences late writes for a key the server has definitively rejected. Retain the retired keys and trigger across rollbacks: deleting retired keys could let an older request save an order. An ambiguous response leaves the frozen checkout attempt in place.
+
+### Static analysis disposition
+
+- Python subprocess: resolve the test CLI path up front and pass arguments without a shell. The remaining command-injection findings are false positives: callers pass test-authored JS and CLI arguments; no request, repository, or customer input is forwarded to the subprocess.
+- JavaScript command execution: the receiver is Node's SQLite `DatabaseSync.exec`, which runs SQL from the repository migration fixtures against an in-memory database. It does not invoke a process or shell.
+- MD5: the test fixture constructs the existing PayFast wire signature to exercise valid and invalid notifications. It is not password hashing or a security choice made by the test. The checkout and ITN protocol code is unchanged.
+- CSS: corrected the three reported declaration spacing errors.
+- SQL: Squawk's concurrent-index and integer findings use PostgreSQL assumptions. Cloudflare D1 uses SQLite, where `CREATE INDEX CONCURRENTLY` is unavailable and `INTEGER` supports signed 64-bit values. Preserve the index preflight and maintenance controls above.
+
 ## Checkout security and concurrency follow-up
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 

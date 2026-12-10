@@ -20,7 +20,7 @@ const customer = {name:"A".repeat(100),email:"qa@example.test",phone:"0123456789
 const items = [{slug:"print-collection-01",size:"A4",quantity:1}];
 function setup() {
   const db = new DatabaseSync(":memory:");
-  for (const file of ["0001_create_orders_table","0002_checkout_retries","0003_payment_handoff","0004_delivery_revision"]) db.exec(readFileSync(new URL("../migrations/"+file+".sql",import.meta.url),"utf8"));
+  for (const file of ["0001_create_orders_table","0002_checkout_retries","0003_payment_handoff","0004_delivery_revision","0005_rejected_checkout_keys"]) db.exec(readFileSync(new URL("../migrations/"+file+".sql",import.meta.url),"utf8"));
   Object.assign(env,{PAYFAST_MODE:"sandbox", PAYFAST_MERCHANT_ID:"fixture", PAYFAST_MERCHANT_KEY:"fixture", PAYFAST_SITE_URL:origin,
     studio_orders:{prepare(sql) {const stmt=db.prepare(sql);return {bind(...args){return {
       first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})};}};},
@@ -64,7 +64,7 @@ test("a lost creation response and changed-payload retry leave exactly one compl
   assert.equal((await payment(request({reference:ref,acceptedDigest:accepted}))).status,200);
   assert.equal((await payment(request({reference:ref}))).status,409);
   db.prepare("update orders set last_payment_handoff = unixepoch() - 121 where id = ?").run(ref);
-  assert.equal((await payment(request({reference:ref}))).status,200);
+  assert.equal((await payment(request({reference:ref,acceptedDigest:accepted}))).status,200);
   assert.equal((await order(request({customer,items},key))).status,409);
   assert.equal(db.prepare("select delivery_address from orders where id=?").get(ref).delivery_address,corrected.address);
   for(const invalid of [{name:"a".repeat(101)},{email:"a".repeat(96)+"@b.test"}]) {
@@ -84,7 +84,12 @@ test("order status and payment require proof of the same guest checkout",async()
   const view=await lookup({...context,params:{reference:ref}});
   assert.equal(view.status,200);
   assert.ok(!(await view.text()).includes(customer.email));
-  assert.equal((await payment(context)).status,200);
+  assert.equal((await payment(context)).status,409);
+  const reviewURL = new URL(origin + "/api/orders/" + ref + "?review=delivery");
+  const review = await lookup({request:new Request(reviewURL,{headers:{cookie:cookies.get(ref)}}),params:{reference:ref}});
+  const {deliveryReview} = await review.json();
+  assert.ok(deliveryReview.details.some(([label,value]) => label === "Address" && value === customer.address));
+  assert.equal((await payment(request({reference:ref,acceptedDigest:deliveryReview.digest}))).status,200);
 });
 test("recovery returns the saved snapshot even when a print is removed or repriced",async()=>{
   const db=setup();
@@ -119,10 +124,10 @@ test("payment creation will not claim a handoff using a stale customer snapshot"
     }
     return statement;
   };
-  assert.equal((await payment(request({reference}))).status,409);
+  assert.equal((await payment(request({reference,acceptedDigest:db.prepare("SELECT request_digest FROM orders WHERE id=?").get(reference).request_digest}))).status,409);
   assert.equal(db.prepare("select last_payment_handoff from orders where id=?").get(reference).last_payment_handoff,null);
   env.studio_orders.prepare=original;
-  assert.equal((await payment(request({reference}))).status,200);
+  assert.equal((await payment(request({reference,acceptedDigest:db.prepare("SELECT request_digest FROM orders WHERE id=?").get(reference).request_digest}))).status,200);
 });
 
 test("only a verified matching notification settles an order; references cannot be reused",async t=>{
@@ -137,6 +142,7 @@ test("only a verified matching notification settles an order; references cannot 
   });
   async function notify(changes={},ip="197.97.145.145",badSig=false) {
     const params=new URLSearchParams({m_payment_id:ref,pf_payment_id:"test-id",merchant_id:"fixture",amount_gross:"350.00",payment_status:"COMPLETE",...changes});
+    // PayFast protocol fixture: its wire signature is MD5, not a password hash.
     params.set("signature",badSig?"0".repeat(32):createHash("md5").update(params.toString()).digest("hex"));
     return (await itn({request:new Request(origin,{method:"POST",headers:{"CF-Connecting-IP":ip},body:params})})).status;
   }
@@ -156,4 +162,31 @@ test("only a verified matching notification settles an order; references cannot 
   assert.equal(status(other),"pending");
   assert.equal(status(ref),"paid");
   assert.equal((await payment(request({reference:ref}))).status,409);
+});
+
+
+test("a definitive rejection retires the key and fences delayed valid submissions", async () => {
+  const db = setup();
+  const key = randomUUID();
+  const rejected = await order(request({customer,items:[{...items[0],quantity:0}]},key));
+  assert.equal(rejected.status,400);
+  assert.equal((await rejected.json()).attempt,"unsaved");
+  const delayed = await order(request({customer,items},key));
+  assert.equal(delayed.status,400);
+  assert.equal((await delayed.json()).attempt,"unsaved");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM orders").get().n,0);
+  assert.equal((await order(request({customer,items}))).status,201);
+});
+
+test("validation and basket conflicts do not retire a key that already saved an order", async () => {
+  setup();
+  const key = randomUUID();
+  const saved = await order(request({customer,items},key));
+  const invalid = await order(request({customer:{...customer,phone:"123"},items},key));
+  assert.equal(invalid.status,400);
+  assert.equal((await invalid.json()).attempt,undefined);
+  assert.equal((await order(request({customer,items:[]},key))).status,409);
+  const retry = await order(request({customer,items},key));
+  assert.equal(retry.status,200);
+  assert.equal((await saved.json()).order.reference,(await retry.json()).order.reference);
 });

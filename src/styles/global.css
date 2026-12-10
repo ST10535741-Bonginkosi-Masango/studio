@@ -230,10 +230,8 @@ section {
 
   background: var(--dark);
   color: var(--background);
-
   border: 1px solid var(--dark);
   cursor: pointer;
-
   font-size: 0.6875rem;
   letter-spacing: 1.5px;
   text-align: center;
@@ -440,6 +438,7 @@ select:focus-visible {
     --muted: #c6c0b6;
     --border: #716d65;
     --error: #ffaaaa;
+
     color: var(--text);
     background: var(--background);
   }

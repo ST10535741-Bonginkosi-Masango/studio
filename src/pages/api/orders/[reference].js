@@ -37,6 +37,9 @@ export async function GET({ request, params }) {
         total_amount,
         currency,
         payment_status,
+        request_digest,
+        customer_name, customer_email, customer_phone, customer_notes,
+        delivery_address, delivery_suburb, delivery_city, delivery_province, delivery_postal_code,
         fulfilment_status
       FROM orders
       WHERE id = ? AND checkout_key = ?
@@ -76,6 +79,17 @@ export async function GET({ request, params }) {
       paymentStatus: order.payment_status,
       fulfilmentStatus: order.fulfilment_status,
       items,
+      ...(order.payment_status === "pending" && new URL(request.url).searchParams.get("review") === "delivery" ? {
+        deliveryReview: {
+          digest: order.request_digest,
+          details: [
+            ["Name", order.customer_name], ["Email", order.customer_email], ["Phone", order.customer_phone],
+            ["Address", order.delivery_address], ["Suburb", order.delivery_suburb], ["City", order.delivery_city],
+            ["Province", order.delivery_province], ["Postal code", order.delivery_postal_code],
+            ["Delivery notes", order.customer_notes],
+          ],
+        },
+      } : {}),
     });
 
   } catch (error) {

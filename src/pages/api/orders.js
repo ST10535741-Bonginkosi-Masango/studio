@@ -124,6 +124,19 @@ async function recoverOrder(database, key, customer, requestedItems, revision = 
   } }), existing.id, key);
 }
 
+async function rejectUnsaved(database, key, error) {
+  // Serialize retirement with writes. If an order already won, keep its key.
+  await database.prepare(`
+    INSERT INTO rejected_checkout_keys (checkout_key)
+    SELECT ? WHERE NOT EXISTS (SELECT 1 FROM orders WHERE checkout_key = ?)
+    ON CONFLICT (checkout_key) DO NOTHING
+  `).bind(key, key).run();
+  const retired = await database.prepare(
+    "SELECT 1 FROM rejected_checkout_keys WHERE checkout_key = ?"
+  ).bind(key).first();
+  return json({ error, ...(retired ? { attempt: "unsaved" } : {}) }, 400);
+}
+
 export const POST = handle;
 export const PATCH = handle;
 
@@ -176,10 +189,6 @@ async function handle({ request }) {
 
     const customer = validateCustomer(body.customer);
 
-    if (typeof customer === "string") {
-      return json({ error: customer }, 400);
-    }
-
     const database = env.studio_orders;
     if (!database) {
       return json({ error: "Order service unavailable." }, 503);
@@ -191,9 +200,13 @@ async function handle({ request }) {
       return json({error: "A checkout key and saved delivery version are required."}, 400);
     }
     const revision = correcting ? Number(revisionHeader.slice(1, -1)) : null;
-    const key = request.headers.get("Idempotency-Key") ?? crypto.randomUUID();
+    const providedKey = request.headers.get("Idempotency-Key");
+    const key = providedKey ?? crypto.randomUUID();
     if (key !== null && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key)) {
       return json({ error: "Invalid checkout key." }, 400);
+    }
+    if (typeof customer === "string") {
+      return correcting || !providedKey ? json({ error: customer }, 400) : await rejectUnsaved(database, key, customer);
     }
     if (key) {
       const recovered = await recoverOrder(database, key, customer, body.items, revision);
@@ -203,7 +216,7 @@ async function handle({ request }) {
 
     const calculation = calculateItems(body.items);
     if (calculation.error) {
-      return json({ error: calculation.error }, 400);
+      return providedKey ? await rejectUnsaved(database, key, calculation.error) : json({ error: calculation.error }, 400);
     }
 
     const reference = crypto.randomUUID().toUpperCase();
@@ -279,7 +292,13 @@ async function handle({ request }) {
       // The unique key serializes racing retries; D1 rolls back their entire batch.
       if (!key) throw error;
       const recovered = await recoverOrder(database, key, customer, body.items);
-      if (!recovered) throw error;
+      if (!recovered) {
+        const retired = await database.prepare(
+          "SELECT 1 FROM rejected_checkout_keys WHERE checkout_key = ?"
+        ).bind(key).first();
+        if (retired) return json({ error: "This checkout attempt was rejected. Review your cart and try again.", attempt: "unsaved" }, 400);
+        throw error;
+      }
       return recovered;
     }
 

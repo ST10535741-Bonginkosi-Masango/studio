@@ -13,6 +13,10 @@ const sizePrices = SIZE_SURCHARGES;
 
     <p id="cleanup-warning" role="status" hidden>Your saved order may still have items in this cart. Review it before checking out again.</p>
     <a id="saved-order" class="text-link" href="/checkout/" hidden>Review your saved order</a>
+    <div id="cart-repair" hidden>
+      <p>Some saved cart data could not be read. Repair your cart to keep the items that can be recovered.</p>
+      <button type="button" id="repair-cart">Repair saved cart</button>
+    </div>
     <div id="empty" class="empty" hidden>
       <p>Your cart is currently empty.</p>
       <a class="text-link" href="/shop/">Continue shopping</a>
@@ -38,16 +42,18 @@ const sizePrices = SIZE_SURCHARGES;
 </BaseLayout>
 
 <script define:vars={{ productData, sizePrices }}>
-  const KEY = "studio-cart";
   const itemsElement = document.querySelector("#items");
   const emptyElement = document.querySelector("#empty");
   const layoutElement = document.querySelector("#cart-layout");
   const checkoutLink = document.querySelector("#checkout-link");
   const errorElement = document.querySelector("#cart-error");
 
+  const repairPanel = document.querySelector("#cart-repair");
+
   function readCart() {
     try {
-      const value = window.studioCart.read().items;
+      const {items: value, invalid} = window.studioCart.read();
+      repairPanel.hidden = !invalid;
       if (!Array.isArray(value)) return [];
       return value.filter((item) =>
         item && typeof item.slug === "string" &&
@@ -157,7 +163,18 @@ const sizePrices = SIZE_SURCHARGES;
   }
 
   window.addEventListener("pageshow", render);
-  window.addEventListener("storage", event => { if (!event.key || event.key === KEY) render(); });
+  document.querySelector("#repair-cart").addEventListener("click", async () => {
+    try {
+      await window.studioCart.repair();
+      errorElement.textContent = "Your saved cart was repaired.";
+      render();
+    } catch {
+      errorElement.textContent = "Your saved cart could not be repaired in this browser.";
+    }
+  });
+  window.addEventListener("storage", event => {
+    if (!event.key || window.studioCart.storageKeys.includes(event.key)) render();
+  });
   render();
 </script>
 

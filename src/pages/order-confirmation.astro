@@ -22,6 +22,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         Your payment is being checked against our order database.
       </div>
 
+      <section id="delivery-review" hidden aria-labelledby="delivery-heading">
+        <h2 id="delivery-heading">Review saved delivery details</h2>
+        <dl id="delivery-details"></dl>
+        <button type="button" id="confirm-delivery">Confirm these delivery details</button>
+      </section>
+
       <button id="retry-payment" hidden>
         Try payment again
       </button>
@@ -39,8 +45,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const symbol = document.querySelector("#confirmation-symbol");
   const retryButton = document.querySelector("#retry-payment");
 
+  const reviewSection = document.querySelector("#delivery-review");
+  const deliveryDetails = document.querySelector("#delivery-details");
+  const confirmButton = document.querySelector("#confirm-delivery");
+  let reviewedDigest = null;
+
   const searchParams = new URLSearchParams(location.search);
   const reference = searchParams.get("reference");
+  const acceptanceKey = "studio-accepted:" + reference;
   const cancelled = searchParams.get("payment") === "cancelled";
 
   function money(amount) {
@@ -63,10 +75,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     note.textContent =
       "Please check the order reference or contact the website owner if this continues.";
     retryButton.hidden = true;
+    reviewSection.hidden = true;
   }
 
   async function retryPayment() {
-    if (!reference) return;
+    const acceptedDigest = sessionStorage.getItem(acceptanceKey);
+    if (!reference || !acceptedDigest || retryButton.hidden) return;
 
     retryButton.disabled = true;
     retryButton.textContent = "Preparing payment...";
@@ -78,11 +92,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ reference, acceptedDigest: sessionStorage.getItem("studio-accepted:" + reference) ?? undefined }),
+        body: JSON.stringify({ reference, acceptedDigest }),
       });
 
       const result = await response.json();
 
+      if (result.code === "delivery_review_required") {
+        sessionStorage.removeItem(acceptanceKey);
+        await loadOrder();
+        return;
+      }
       if (!response.ok || !result.success) {
         throw new Error(
           result.error || "Could not start payment."
@@ -126,7 +145,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     try {
       const response = await fetch(
-        `/api/orders/${encodeURIComponent(reference)}`,
+        `/api/orders/${encodeURIComponent(reference)}?review=delivery`,
         { cache: "no-store", signal: AbortSignal.timeout(15000) }
       );
 
@@ -175,8 +194,20 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         note.textContent =
           "If you submitted payment, refresh this page to check its status. Only retry if you did not pay.";
 
-        retryButton.hidden = false;
-        retryButton.disabled = false;
+        reviewedDigest = order.deliveryReview?.digest;
+        const needsReview = reviewedDigest !== sessionStorage.getItem(acceptanceKey);
+        reviewSection.hidden = !reviewedDigest || !needsReview;
+        deliveryDetails.replaceChildren();
+        for (const [label, value] of order.deliveryReview?.details ?? []) {
+          if (!value) continue;
+          const term = document.createElement("dt");
+          const description = document.createElement("dd");
+          term.textContent = label;
+          description.textContent = value;
+          deliveryDetails.append(term, description);
+        }
+        retryButton.hidden = !reviewedDigest || needsReview;
+        retryButton.disabled = retryButton.hidden;
         retryButton.textContent = "Try payment again";
         return;
       }
@@ -195,6 +226,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       showError(error.message);
     }
   }
+
+  confirmButton.addEventListener("click", () => {
+    if (reviewSection.hidden || !reviewedDigest) return;
+    sessionStorage.setItem(acceptanceKey, reviewedDigest);
+    reviewSection.hidden = true;
+    retryButton.hidden = false;
+    retryButton.disabled = false;
+    retryButton.focus();
+  });
 
   retryButton.addEventListener("click", retryPayment);
 
