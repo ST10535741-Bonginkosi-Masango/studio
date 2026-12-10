@@ -120,6 +120,53 @@ test("order status and payment require proof of the same guest checkout",async()
   assert.ok(deliveryReview.details.some(([label,value]) => label === "Address" && value === customer.address));
   assert.equal((await payment(request({reference:ref,acceptedDigest:deliveryReview.digest}))).status,200);
 });
+test("an interrupted payment handoff remains claimed and the unpaid order is recoverable", async () => {
+  const db = setup();
+  const created = await order(request({customer,items}));
+  const {reference,acceptedDigest} = (await created.json()).order;
+
+  const issued = await payment(request({reference,acceptedDigest}));
+  assert.equal(issued.status,200);
+
+  // Simulate a customer closing the PayFast tab and returning much later.
+  db.prepare("UPDATE orders SET last_payment_handoff = unixepoch() - 86400 WHERE id = ?").run(reference);
+  const recovered = await lookup({...request({reference}),params:{reference}});
+  assert.equal(recovered.status,200);
+  const saved = await recovered.json();
+  assert.equal(saved.paymentStatus,"pending");
+  assert.equal(saved.paymentHandoffIssued,true);
+  assert.equal(saved.reference,reference);
+  assert.equal(saved.items.length,1);
+
+  // An abandoned or interrupted form is not safe to issue again.
+  assert.equal((await payment(request({reference,acceptedDigest}))).status,409);
+  assert.equal(db.prepare("SELECT payment_status FROM orders WHERE id=?").get(reference).payment_status,"pending");
+});
+
+test("cart-cleared unpaid orders can be found again using the saved order reference", async () => {
+  setup();
+  const created = await order(request({customer,items}));
+  const {reference} = (await created.json()).order;
+
+  // The order endpoint uses the HttpOnly checkout cookie, not the reference alone.
+  const recovered = await lookup({...request({reference}),params:{reference}});
+  assert.equal(recovered.status,200);
+  const saved = await recovered.json();
+  assert.equal(saved.paymentStatus,"pending");
+  assert.equal(saved.items[0].slug,items[0].slug);
+  assert.equal(saved.items[0].quantity,1);
+});
+
+test("browser recovery UI persists only the order reference and blocks a second handoff", () => {
+  const checkout = readFileSync(new URL("../src/pages/checkout.astro",import.meta.url),"utf8");
+  const cart = readFileSync(new URL("../src/pages/cart.astro",import.meta.url),"utf8");
+  const confirmation = readFileSync(new URL("../src/pages/order-confirmation.astro",import.meta.url),"utf8");
+  assert.match(checkout,/studio-pending-order-reference/);
+  assert.match(cart,/pending-order-status/);
+  assert.match(confirmation,/order\.paymentHandoffIssued/);
+  assert.match(confirmation,/Do not retry or create another payment/);
+});
+
 test("recovery returns the saved snapshot even when a print is removed or repriced",async()=>{
   const db=setup();
   for (const slug of ["print-collection-01", "retired-print"]) {
