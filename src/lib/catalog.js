@@ -26,7 +26,12 @@ export function calculateItems(items) {
 
     const slug = typeof item.slug === "string" ? item.slug.trim().slice(0, 100) : "";
     const size = typeof item.size === "string" ? item.size.trim().slice(0, 10) : "";
-    const quantity = Number(item.quantity);
+    const quantity =
+      typeof item.quantity === "number"
+        ? item.quantity
+        : typeof item.quantity === "string" && /^\\d+$/.test(item.quantity)
+          ? Number(item.quantity)
+          : NaN;
 
     if (!Object.hasOwn(PRODUCTS, slug)) {
       return { error: "A product in your cart is unavailable." };
