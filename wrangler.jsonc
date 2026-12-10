@@ -16,7 +16,7 @@
     "enabled": true
   },
   "vars": {
-    "PAYFAST_MODE": "sandbox",
+    "PAYFAST_MODE": "live",
     "PAYFAST_SITE_URL": "https://studio.freddtheai.workers.dev"
   },
   "kv_namespaces": [
