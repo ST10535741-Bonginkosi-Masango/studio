@@ -46,11 +46,14 @@ Do not treat values currently present in source code as approved commercial pric
 - [ ] Owner confirms the payment provider and owns the merchant account.
 - [ ] Merchant verification/KYC is complete.
 - [ ] Settlement account and business details are verified by the owner.
-- [ ] Sandbox credentials are configured through the deployment secret store. The checked-in production configuration currently selects PayFast live mode; verify this setting and owner approval before any production deployment.
+- [ ] Sandbox credentials are configured through the deployment secret store.
+- [ ] The non-production `wrangler.jsonc` selects `PAYFAST_MODE=sandbox`. The production `wrangler.production.jsonc` selects `PAYFAST_MODE=live`, and `npm run deploy:production` uses that production configuration. The production deploy is therefore a live-payment cutover, not a sandbox deployment.
+- [ ] Before any production deploy, the owner has explicitly approved live operation and the authorised operator has verified the live merchant credentials, passphrase, site URL and ITN configuration in the secret manager. Never deploy first and configure credentials afterwards.
 - [ ] Successful, cancelled, failed and delayed payment scenarios have been tested.
 - [ ] Server-side payment verification and order-state handling have been reviewed.
-- [ ] Owner explicitly authorises live mode in writing.
-- [ ] Live credentials are entered by an authorised owner/operator, never committed to Git.
+- [ ] Owner explicitly authorises the production live-mode cutover in writing.
+- [ ] Live credentials are entered by an authorised owner/operator into the secret manager before the production deployment; never committed to Git.
+- [ ] The production release is reviewed as a separate change, with a recorded commit and rollback plan.
 
 **Do not** use a developer's personal merchant account, paste credentials into chat, commit secrets, or switch to live mode as part of routine testing.
 
@@ -105,10 +108,10 @@ Before enabling real purchases, obtain a written approval that confirms:
 
 1. Confirm all gates above are complete and record the release commit.
 2. Confirm the production backup and rollback procedure.
-3. Deploy the approved build without changing payment mode unexpectedly.
-4. Verify the live site, navigation, contact route and product catalogue.
-5. Only after explicit approval, authorised personnel configure live payment credentials.
-6. Run the agreed low-risk production smoke checks without creating unauthorised charges.
+3. Confirm that the owner has approved the live cutover and that live merchant secrets are present in the secret manager.
+4. Deploy the approved release using the production configuration; this switches the application to PayFast live mode.
+5. Verify the live site, navigation, contact route and product catalogue without creating an unauthorised charge.
+6. Run only the production smoke checks explicitly approved by the owner; use sandbox for payment-flow demonstrations.
 7. Monitor payment-provider events, order records, support inbox and application errors.
 8. If checkout, order integrity, privacy or payment verification fails, disable new purchases and follow the rollback/incident process.
 
