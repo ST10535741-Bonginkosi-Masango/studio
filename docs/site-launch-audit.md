@@ -55,3 +55,26 @@ This is a preliminary audit of the current `main` branch. PR #7 is still open, s
 ## Scope and safety
 
 This audit is limited to the public-facing site experience: accessibility, responsive layout, performance, navigation, content and customer-facing interaction. It does not authorize production deployment, production database migrations, live payment activation or transactions, or changes to PR #7.
+
+## PR #8 work completed while PR #7 remains open
+
+- Replaced the starter README with project-specific setup and release guidance.
+- Added a controlled launch runbook and a customer-journey test plan.
+- Added a keyboard skip link and current-page navigation semantics to the shared layout.
+- Added a branded custom 404 page with clear routes back into the site.
+
+These are preparation and non-payment storefront improvements. They have not yet been validated by a local production build or browser test. The contact route, product/cart storage behaviour and gallery image descriptions remain unresolved pending owner input and the post-PR #7 re-audit.
+
+## Validation record
+
+| Check | Status |
+| --- | --- |
+| Repository source review | Completed |
+| Documentation and launch checklist | Added |
+| Shared-layout skip navigation | Implemented; browser verification pending |
+| Custom 404 route | Implemented; build/browser verification pending |
+| Automated test suite | Not run |
+| Dependency audit | Not run |
+| Production build | Not run |
+| Mobile/tablet/desktop browser checks | Not run |
+| Keyboard/screen-reader verification | Not run |
