@@ -43,10 +43,10 @@ This audit is based on the current `main` after PR #7 merged. The separate payme
 
 ## Production configuration and payment safety
 
-**Important:** `wrangler.production.jsonc` currently sets `PAYFAST_MODE` to `live`. The payment route selects PayFast's production endpoint when this value is live. This is a deliberate high-impact production setting, not a sandbox default.
+**Important:** `wrangler.jsonc` sets `PAYFAST_MODE=sandbox`, while `wrangler.production.jsonc` sets `PAYFAST_MODE=live`. The `deploy:production` npm script explicitly uses `wrangler.production.jsonc`, and the payment creation/ITN handlers select the live PayFast endpoints when the mode is `live`. A production deployment is therefore a live-payment cutover.
 
 - Do not run `npm run deploy:production` or enable real purchases without the owner's explicit written approval.
-- Confirm the owner's merchant account, verification, site URL, secrets and notification configuration through the authorised secret manager before any live activation.
+- Confirm the owner's merchant account, verification, site URL, secrets and notification configuration through the authorised secret manager before deploying the production configuration; do not deploy first and configure credentials afterwards.
 - Never put merchant keys or passphrases in source control or chat.
 - Keep payment-recovery code review and tests coordinated with the separate `fix/payment-handoff-recovery` workstream.
 
