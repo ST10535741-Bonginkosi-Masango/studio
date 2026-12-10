@@ -17,6 +17,7 @@ export function calculateItems(items) {
   }
 
   const calculated = [];
+  const seenProducts = new Set();
   let total = 0;
 
   for (const item of items) {
@@ -39,6 +40,13 @@ export function calculateItems(items) {
     if (!Object.hasOwn(SIZE_SURCHARGES, size)) {
       return { error: "A selected print size is invalid." };
     }
+
+    const productKey = `${slug}:${size}`;
+    if (seenProducts.has(productKey)) {
+      return { error: "Your cart contains duplicate entries for the same print size." };
+    }
+    seenProducts.add(productKey);
+
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
       return { error: "Product quantities must be between 1 and 20." };
     }
