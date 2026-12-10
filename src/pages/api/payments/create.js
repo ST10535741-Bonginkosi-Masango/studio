@@ -1,3 +1,4 @@
+import { orderCredential } from "../../../lib/order-access.js";
 import { env } from "cloudflare:workers";
 import { createHash } from "node:crypto";
 
@@ -132,18 +133,23 @@ export async function POST({ request }) {
     const order = await database.prepare(`
       SELECT
         id,
+        request_digest,
         customer_name,
         customer_email,
         total_amount,
         currency,
         payment_status
       FROM orders
-      WHERE id = ?
+      WHERE id = ? AND checkout_key = ?
       LIMIT 1
-    `).bind(reference).first();
+    `).bind(reference, orderCredential(request, reference)).first();
 
     if (!order) {
       return json({ error: "Order not found." }, 404);
+    }
+
+    if (body.acceptedDigest !== undefined && body.acceptedDigest !== order.request_digest) {
+      return json({ error: "The saved delivery details changed. Contact STUDIO to confirm your order before paying." }, 409);
     }
 
     if (order.payment_status !== "pending") {
@@ -214,6 +220,17 @@ export async function POST({ request }) {
     );
 
     const signature = createSignature(cleanFields, passphrase);
+
+    // Claim the handoff after all validation, immediately before releasing the
+    // signed fields. Two tabs must not both start payment at the same time.
+    const claim = await database.prepare(`
+      UPDATE orders SET last_payment_handoff = unixepoch()
+      WHERE id = ? AND payment_status = 'pending' AND request_digest IS ?
+        AND (last_payment_handoff IS NULL OR last_payment_handoff <= unixepoch() - 120)
+    `).bind(reference, order.request_digest).run();
+    if (claim.meta?.changes !== 1) {
+      return json({ error: "A payment may already be processing. Check your order status before retrying. If you have not paid, wait two minutes before trying again." }, 409);
+    }
 
     return json({
       success: true,

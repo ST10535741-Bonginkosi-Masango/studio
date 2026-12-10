@@ -1,40 +1,11 @@
 
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { shopProducts } from "../lib/shop-products.js";
 
-const products = [
-  {
-    slug: "print-collection-01",
-    name: "Golden Hour",
-    category: "Fine Art Photography",
-    price: 350,
-    image:
-      "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=900&q=85"
-  },
-  {
-    slug: "print-collection-02",
-    name: "Quiet Horizons",
-    category: "Landscape Photography",
-    price: 450,
-    image:
-      "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=900&q=85"
-  },
-  {
-    slug: "print-collection-03",
-    name: "Natural Forms",
-    category: "Fine Art Photography",
-    price: 550,
-    image:
-      "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=85"
-  },
-  {
-    slug: "print-collection-04",
-    name: "Coastal Calm",
-    category: "Travel Photography",
-    price: 650,
-    image:
-      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=85"
-  }
+const collections = [
+  { id: "photography", title: "Photography" },
+  { id: "double-exposure", title: "Double Exposure" }
 ];
 ---
 
@@ -42,7 +13,7 @@ const products = [
   title="Shop | STUDIO."
   description="Shop fine art photography and carefully curated photographic prints."
 >
-  <section class="shop-page">
+  <div class="shop-page">
     <div class="shop-intro">
       <span class="eyebrow">The collection</span>
       <h1>Shop the prints</h1>
@@ -52,24 +23,25 @@ const products = [
       </p>
     </div>
 
-    <div class="products">
-      {products.map((product) => (
-        <a class="product" href={`/product/${product.slug}/`}>
-          <div class="product-image">
-            <img
-              src={product.image}
-              alt={product.name}
-              loading="lazy"
-            />
-          </div>
+    {collections.map(({ id, title }) => (
+      <section class="shop-collection" aria-labelledby={id}>
+        <h2 id={id}>{title}</h2>
+        <div class="products">
+          {shopProducts.filter((product) => product.collection === id).map((product) => (
+            <a class="product" href={`/product/${product.slug}/`}>
+              <div class="product-image">
+                <img src={product.image} alt={product.imageAlt} loading="lazy" />
+              </div>
 
-          <h2>{product.name}</h2>
-          <p class="category">{product.category}</p>
-          <p class="price">From R{product.price.toFixed(2)}</p>
-        </a>
-      ))}
-    </div>
-  </section>
+              <h3>{product.name}</h3>
+              <p class="category">{product.category}</p>
+              <p class="price">From R{product.price.toFixed(2)}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
 </BaseLayout>
 
 <style>
@@ -83,13 +55,23 @@ const products = [
 
   .shop-intro h1 {
     margin: 15px 0;
-    font-size: clamp(45px, 6vw, 65px);
+    font-size: clamp(2.8125rem, 6vw, 4.0625rem);
   }
 
   .shop-intro p {
     max-width: 550px;
     color: var(--muted);
     line-height: 1.8;
+  }
+
+  .shop-collection + .shop-collection {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .shop-collection h2 {
+    margin: 0 0 1.5rem;
   }
 
   .products {
@@ -104,7 +86,7 @@ const products = [
 
   .product-image {
     overflow: hidden;
-    background: #eae7df;
+    background: var(--panel);
   }
 
   .product-image img {
@@ -118,21 +100,21 @@ const products = [
     transform: scale(1.04);
   }
 
-  .product h2 {
+  .product h3 {
     margin: 16px 0 5px;
-    font-size: 25px;
+    font-size: 1.5625rem;
   }
 
   .product .category {
     margin: 0;
     color: var(--muted);
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 
   .product .price {
     margin-top: 10px;
     color: var(--text);
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   @media (max-width: 750px) {
