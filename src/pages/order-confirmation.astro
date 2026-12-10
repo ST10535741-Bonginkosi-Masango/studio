@@ -74,6 +74,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     try {
       const response = await fetch("/api/payments/create", {
         method: "POST",
+        signal: AbortSignal.timeout(15000),
         headers: {
           "Content-Type": "application/json",
         },
@@ -126,7 +127,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     try {
       const response = await fetch(
         `/api/orders/${encodeURIComponent(reference)}`,
-        { cache: "no-store" }
+        { cache: "no-store", signal: AbortSignal.timeout(15000) }
       );
 
       const order = await response.json();
@@ -157,7 +158,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           "Your order is recorded as a pre-order and is awaiting print preparation.";
 
         retryButton.hidden = true;
-        sessionStorage.removeItem("studio-pending-order");
+        if (sessionStorage.getItem("studio-pending-order") === reference) sessionStorage.removeItem("studio-pending-order");
         return;
       }
 
@@ -172,7 +173,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           "Your order has been saved, but we have not yet verified payment.";
 
         note.textContent =
-          "You can retry payment below. Your order will only be confirmed after PayFast verifies it.";
+          "If you submitted payment, refresh this page to check its status. Only retry if you did not pay.";
 
         retryButton.hidden = false;
         retryButton.disabled = false;
@@ -197,6 +198,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   retryButton.addEventListener("click", retryPayment);
 
+  window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
   loadOrder();
 </script>
 
@@ -216,9 +218,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   .eyebrow {
-    font-size: 11px;
+    font-size: 0.6875rem;
     letter-spacing: 2px;
-    color: #888;
+    color: var(--muted);
   }
 
   .confirmation-symbol {
@@ -229,36 +231,36 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     place-items: center;
     border: 1px solid #aaa;
     border-radius: 50%;
-    font-size: 25px;
+    font-size: 1.5625rem;
   }
 
   .confirmation-card h1 {
     font-family: "Playfair Display", serif;
-    font-size: clamp(34px, 5vw, 52px);
+    font-size: clamp(2.125rem, 5vw, 3.25rem);
     font-weight: 400;
   }
 
   .intro {
     max-width: 500px;
     margin: 20px auto 35px;
-    color: #777;
+    color: var(--muted);
     line-height: 1.8;
   }
 
   .reference,
   .total {
     padding: 15px;
-    background: #f5f3ef;
-    font-size: 13px;
+    background: var(--panel);
+    font-size: 0.8125rem;
     overflow-wrap: anywhere;
   }
 
   .status-note {
     margin: 25px 0;
     padding: 20px;
-    background: #f5f3ef;
-    font-size: 13px;
-    color: #777;
+    background: var(--panel);
+    font-size: 0.8125rem;
+    color: var(--muted);
     line-height: 1.7;
   }
 
@@ -271,7 +273,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     background: #292824;
     color: white;
     text-decoration: none;
-    font-size: 13px;
+    font-size: 0.8125rem;
     cursor: pointer;
   }
 

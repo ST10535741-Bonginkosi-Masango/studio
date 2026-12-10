@@ -298,6 +298,7 @@ export async function POST({ request }) {
             "application/x-www-form-urlencoded",
         },
         body: validationBody,
+        signal: AbortSignal.timeout(10000),
       }
     );
 
@@ -429,9 +430,11 @@ export async function POST({ request }) {
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
         AND payment_status = 'pending'
+        AND NOT EXISTS (SELECT 1 FROM orders WHERE payment_reference = ?)
     `).bind(
       paymentReference,
-      reference
+      reference,
+      paymentReference
     ).run();
 
     if (update.meta?.changes === 0) {
