@@ -16,7 +16,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <form id="checkout-form">
           <div id="retry-notice" class="retry-notice" hidden>
             <strong>You already have an order awaiting payment.</strong>
-            If you already submitted payment, check its status before trying again.
+            <span id="retry-explanation">Your order is saved. Check its status before continuing.</span>
             <a id="saved-status" class="text-link">Check payment status</a>
           </div>
 
@@ -284,6 +284,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     const accepted = sessionStorage.getItem("studio-accepted:" + order.reference);
     const handoffIssued = order.paymentHandoffIssued === true;
+    document.querySelector("#retry-explanation").textContent = handoffIssued
+      ? "A payment form has already been issued. Do not try to pay again; check the order status and contact STUDIO for manual reconciliation if payment is not confirmed."
+      : "Your saved order is awaiting payment. Review its status before continuing.";
     submitButton.disabled = handoffIssued || !accepted;
     submitButton.textContent = handoffIssued
       ? "Check payment status"
