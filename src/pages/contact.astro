@@ -7,7 +7,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   title="Contact | STUDIO."
   description="Get in touch with STUDIO. for print enquiries, photography bookings and collaborations."
 >
-  <main class="contact-page">
+  <div class="contact-page">
     <section class="contact-intro">
       <p class="eyebrow">GET IN TOUCH</p>
       <h1>We'd love to hear from you.</h1>
@@ -115,11 +115,18 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         </form>
       </div>
     </section>
-  </main>
+  </div>
 </BaseLayout>
 
 <script>
+  const form = document.querySelector("#contact-form");
   const message = document.querySelector("#form-message");
+
+  if (form) {
+    form.querySelectorAll("input, select, textarea, button").forEach((field) => {
+      field.disabled = true;
+    });
+  }
 
   if (message) {
     message.textContent =
@@ -283,7 +290,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     background: #555149;
   }
 
-  .contact-form button:disabled {\n    opacity: .55;\n    cursor: not-allowed;\n  }\n\n  #form-message {
+  .contact-form button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+  }
+
+  #form-message {
     font-size: 12px;
     line-height: 1.8;
     color: #68665f;
