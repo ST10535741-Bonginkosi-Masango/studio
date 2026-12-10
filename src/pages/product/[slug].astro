@@ -1,48 +1,10 @@
 
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import { shopProducts } from "../../lib/shop-products.js";
 
 export function getStaticPaths() {
-  const products = [
-    {
-      slug: "print-collection-01",
-      name: "Golden Hour",
-      category: "Fine Art Photography",
-      price: 350,
-      image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1600&q=90",
-      description: "A warm landscape photograph capturing the quiet beauty of the last light of the day.",
-      story: "Golden Hour explores the relationship between light, atmosphere and the natural landscape. The photograph captures a peaceful moment as the day gradually gives way to evening."
-    },
-    {
-      slug: "print-collection-02",
-      name: "Quiet Horizons",
-      category: "Landscape Photography",
-      price: 450,
-      image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1600&q=90",
-      description: "An open landscape that brings a feeling of space, calm and perspective.",
-      story: "Quiet Horizons celebrates the beauty of open spaces. Its composition invites the viewer to pause, appreciate the surrounding environment and find stillness in the landscape."
-    },
-    {
-      slug: "print-collection-03",
-      name: "Natural Forms",
-      category: "Fine Art Photography",
-      price: 550,
-      image: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1600&q=90",
-      description: "A study of nature, texture and the understated beauty of the natural world.",
-      story: "Natural Forms is inspired by the textures, patterns and visual details found in nature. It presents the natural environment as a source of simplicity and artistic expression."
-    },
-    {
-      slug: "print-collection-04",
-      name: "Coastal Calm",
-      category: "Travel Photography",
-      price: 650,
-      image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=90",
-      description: "A coastal scene inspired by the movement, colour and openness of the ocean.",
-      story: "Coastal Calm captures the openness of the coastline and the quiet atmosphere of the sea. Its composition brings together natural colour, space and movement."
-    }
-  ];
-
-  return products.map((product) => ({
+  return shopProducts.map((product) => ({
     params: { slug: product.slug },
     props: { product }
   }));
@@ -63,7 +25,7 @@ const { product } = Astro.props;
 
     <section class="artwork">
       <div class="artwork-image">
-        <img src={product.image} alt={product.name} />
+        <img src={product.image} alt={product.imageAlt} />
       </div>
 
       <div class="artwork-information">

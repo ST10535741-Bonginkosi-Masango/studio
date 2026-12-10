@@ -2,40 +2,8 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 
-const products = [
-  {
-    slug: "print-collection-01",
-    name: "Golden Hour",
-    category: "Fine Art Photography",
-    price: 350,
-    image:
-      "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=900&q=85"
-  },
-  {
-    slug: "print-collection-02",
-    name: "Quiet Horizons",
-    category: "Landscape Photography",
-    price: 450,
-    image:
-      "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=900&q=85"
-  },
-  {
-    slug: "print-collection-03",
-    name: "Natural Forms",
-    category: "Fine Art Photography",
-    price: 550,
-    image:
-      "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=85"
-  },
-  {
-    slug: "print-collection-04",
-    name: "Coastal Calm",
-    category: "Travel Photography",
-    price: 650,
-    image:
-      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=85"
-  }
-];
+import { shopProducts as products } from "../lib/shop-products.js";
+
 ---
 
 <BaseLayout
@@ -58,7 +26,7 @@ const products = [
           <div class="product-image">
             <img
               src={product.image}
-              alt={product.name}
+              alt={product.imageAlt}
               loading="lazy"
             />
           </div>

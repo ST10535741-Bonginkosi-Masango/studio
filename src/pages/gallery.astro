@@ -21,9 +21,14 @@ const doubleExposure = Array.from({ length: 31 }, (_, index) => ({
     <h1>Selected <em>work.</em></h1>
     <p>A collection of portraits, moments and layered perspectives. Take your time with each frame.</p>
     <div class="intro-meta"><span>61 PHOTOGRAPHS</span><span>02 COLLECTIONS</span></div>
+    <div class="gallery-filters" role="group" aria-label="Filter gallery by collection" hidden>
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="photography" aria-pressed="false">Photography</button>
+      <button type="button" data-filter="double-exposure" aria-pressed="false">Double Exposure</button>
+    </div>
   </section>
 
-  <section class="collection-section" aria-labelledby="photography-heading">
+  <section class="collection-section" data-collection="photography" aria-labelledby="photography-heading">
     <div class="collection-heading">
       <div><span class="eyebrow">01 / The collection</span><h2 id="photography-heading">Photography</h2></div>
       <p>Portraits, people and moments captured along the way.</p>
@@ -38,7 +43,7 @@ const doubleExposure = Array.from({ length: 31 }, (_, index) => ({
     </div>
   </section>
 
-  <section class="double-section" aria-labelledby="double-heading">
+  <section class="double-section" data-collection="double-exposure" aria-labelledby="double-heading">
     <div class="double-intro">
       <span class="eyebrow">02 / Experimental series</span>
       <h2 id="double-heading">Double Exposure <em>Work.</em></h2>
@@ -62,12 +67,37 @@ const doubleExposure = Array.from({ length: 31 }, (_, index) => ({
   </section>
 </BaseLayout>
 
+<script>
+  const filters = document.querySelector(".gallery-filters");
+  const buttons = document.querySelectorAll(".gallery-filters button");
+  const collections = document.querySelectorAll("[data-collection]");
+
+  if (filters instanceof HTMLElement) filters.hidden = false;
+
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!(button instanceof HTMLElement)) return;
+      const selected = button.dataset.filter;
+      buttons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+      collections.forEach((collection) => {
+        if (collection instanceof HTMLElement) {
+          collection.hidden = selected !== "all" && collection.dataset.collection !== selected;
+        }
+      });
+    });
+  });
+</script>
+
 <style>
   .gallery-intro { padding:100px 9% 75px; border-bottom:1px solid var(--border); }
   .gallery-intro h1 { margin:20px 0 15px; font-size:clamp(58px,9vw,112px); line-height:.98; letter-spacing:-3px; }
   .gallery-intro h1 em,.double-intro h2 em { color:#a54c3c; font-weight:400; }
   .gallery-intro > p { max-width:540px; color:var(--muted); font-size:15px; line-height:1.9; }
   .intro-meta { display:flex; gap:35px; margin-top:45px; color:var(--muted); font-size:10px; letter-spacing:1.8px; }
+  .gallery-filters:not([hidden]) { display:flex; flex-wrap:wrap; gap:10px; margin-top:35px; }
+  .gallery-filters button { padding:11px 18px; border:1px solid var(--border); background:transparent; color:var(--text); font:inherit; font-size:11px; letter-spacing:1px; cursor:pointer; }
+  .gallery-filters button[aria-pressed="true"] { background:#24231f; border-color:#24231f; color:#fff; }
+  .gallery-filters button:focus-visible { outline:2px solid #a54c3c; outline-offset:3px; }
   .collection-section { padding:85px 9% 105px; }
   .collection-heading { display:flex; align-items:end; justify-content:space-between; gap:30px; margin-bottom:35px; }
   .collection-heading h2 { margin:12px 0 0; font-size:clamp(36px,5vw,56px); }
