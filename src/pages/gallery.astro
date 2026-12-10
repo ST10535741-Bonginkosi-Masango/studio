@@ -1,172 +1,108 @@
-
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 
-const images = [
-  {
-    title: "Golden Hour",
-    category: "Landscape",
-    image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85"
-  },
-  {
-    title: "Quiet Horizons",
-    category: "Nature",
-    image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1000&q=85"
-  },
-  {
-    title: "Mountain Stillness",
-    category: "Landscape",
-    image: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1000&q=85"
-  },
-  {
-    title: "Open Spaces",
-    category: "Nature",
-    image: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1000&q=85"
-  },
-  {
-    title: "Coastal Light",
-    category: "Travel",
-    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=85"
-  },
-  {
-    title: "Desert Forms",
-    category: "Fine Art",
-    image: "https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=1000&q=85"
-  }
-];
+const photography = Array.from({ length: 30 }, (_, index) => ({
+  src: `/images/portfolio/1.${index + 1}.jpeg`,
+  number: String(index + 1).padStart(2, "0")
+}));
+
+const doubleExposure = Array.from({ length: 31 }, (_, index) => ({
+  src: `/images/portfolio/2.${index + 1}.jpeg`,
+  number: String(index + 1).padStart(2, "0")
+}));
 ---
 
 <BaseLayout
   title="Gallery | STUDIO."
-  description="Explore the STUDIO. photography and fine art gallery."
+  description="Explore the STUDIO photography collection and Double Exposure Work."
 >
-  <section class="gallery-page">
-    <div class="gallery-intro">
-      <span class="eyebrow">Visual journal</span>
-      <h1>The Gallery</h1>
-      <p>
-        A growing collection of places, textures, light and moments
-        that inspire the STUDIO. collection.
-      </p>
+  <section class="gallery-intro">
+    <span class="eyebrow">The visual archive · 2026</span>
+    <h1>Selected <em>work.</em></h1>
+    <p>A collection of portraits, moments and layered perspectives. Take your time with each frame.</p>
+    <div class="intro-meta"><span>61 PHOTOGRAPHS</span><span>02 COLLECTIONS</span></div>
+  </section>
+
+  <section class="collection-section" aria-labelledby="photography-heading">
+    <div class="collection-heading">
+      <div><span class="eyebrow">01 / The collection</span><h2 id="photography-heading">Photography</h2></div>
+      <p>Portraits, people and moments captured along the way.</p>
     </div>
-
-    <div class="gallery-grid">
-      {images.map((item) => (
-        <article class="gallery-item">
-          <div class="image-wrapper">
-            <img src={item.image} alt={item.title} loading="lazy" />
-          </div>
-
-          <div class="image-info">
-            <h2>{item.title}</h2>
-            <p>{item.category}</p>
-          </div>
-        </article>
+    <div class="photo-grid">
+      {photography.map((item) => (
+        <figure class="photo-card">
+          <div class="photo-frame"><img src={item.src} alt={`STUDIO photography, image ${item.number}`} loading="lazy" decoding="async" /></div>
+          <figcaption><span>PHOTOGRAPHY</span><span>{item.number}</span></figcaption>
+        </figure>
       ))}
     </div>
+  </section>
 
-    <section class="gallery-bottom">
-      <span class="eyebrow">Find something you love</span>
-      <h2>Bring a little art into your space.</h2>
-      <a class="button" href="/shop/">EXPLORE THE SHOP</a>
-    </section>
+  <section class="double-section" aria-labelledby="double-heading">
+    <div class="double-intro">
+      <span class="eyebrow">02 / Experimental series</span>
+      <h2 id="double-heading">Double Exposure <em>Work.</em></h2>
+      <p>Overlapping moments, colour and movement. A collection exploring what happens when two perspectives meet in one frame.</p>
+      <span class="series-count">31 WORKS <span aria-hidden="true">—</span> DOUBLE EXPOSURE</span>
+    </div>
+    <div class="double-grid">
+      {doubleExposure.map((item) => (
+        <figure class="photo-card double-card">
+          <div class="photo-frame"><img src={item.src} alt={`Double Exposure Work, image ${item.number}`} loading="lazy" decoding="async" /></div>
+          <figcaption><span>DOUBLE EXPOSURE</span><span>{item.number}</span></figcaption>
+        </figure>
+      ))}
+    </div>
+  </section>
+
+  <section class="gallery-end">
+    <span class="eyebrow">Continue exploring</span>
+    <h2>Every frame has a story.</h2>
+    <a class="button" href="/about/">GET TO KNOW STUDIO. ↗</a>
   </section>
 </BaseLayout>
 
 <style>
-  .gallery-page {
-    padding: 75px 8%;
+  .gallery-intro { padding:100px 9% 75px; border-bottom:1px solid var(--border); }
+  .gallery-intro h1 { margin:20px 0 15px; font-size:clamp(58px,9vw,112px); line-height:.98; letter-spacing:-3px; }
+  .gallery-intro h1 em,.double-intro h2 em { color:#a54c3c; font-weight:400; }
+  .gallery-intro > p { max-width:540px; color:var(--muted); font-size:15px; line-height:1.9; }
+  .intro-meta { display:flex; gap:35px; margin-top:45px; color:var(--muted); font-size:10px; letter-spacing:1.8px; }
+  .collection-section { padding:85px 9% 105px; }
+  .collection-heading { display:flex; align-items:end; justify-content:space-between; gap:30px; margin-bottom:35px; }
+  .collection-heading h2 { margin:12px 0 0; font-size:clamp(36px,5vw,56px); }
+  .collection-heading > p { max-width:300px; margin:0 0 7px; color:var(--muted); font-size:13px; line-height:1.8; }
+  .photo-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:35px 18px; }
+  .photo-card { min-width:0; margin:0; }
+  .photo-frame { overflow:hidden; background:#e8e4dc; }
+  .photo-frame img { display:block; width:100%; height:clamp(280px,34vw,470px); object-fit:cover; transition:transform .7s cubic-bezier(.2,.7,.2,1); }
+  .photo-card:hover .photo-frame img { transform:scale(1.035); }
+  .photo-card figcaption { display:flex; justify-content:space-between; gap:12px; padding-top:12px; color:var(--muted); font-size:9px; letter-spacing:1.4px; }
+  .double-section { padding:95px 9% 110px; background:#24231f; color:#f8f7f3; }
+  .double-intro { max-width:700px; margin:0 auto 55px; text-align:center; }
+  .double-intro .eyebrow { color:#b8b1a6; }
+  .double-intro h2 { margin:18px 0; font-size:clamp(43px,6vw,72px); line-height:1.08; }
+  .double-intro > p { max-width:560px; margin:0 auto; color:#c5c0b7; font-size:14px; line-height:1.9; }
+  .series-count { display:block; margin-top:30px; color:#c5c0b7; font-size:9px; letter-spacing:2px; }
+  .series-count span { padding:0 8px; color:#a54c3c; }
+  .double-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:35px 18px; }
+  .double-card .photo-frame { background:#39372f; }
+  .double-card figcaption { color:#b8b1a6; }
+  .gallery-end { padding:95px 20px; text-align:center; }
+  .gallery-end h2 { margin:18px auto 28px; font-size:clamp(36px,5vw,56px); }
+  @media(max-width:850px) {
+    .gallery-intro { padding:75px 7% 55px; }
+    .collection-section,.double-section { padding:70px 7% 80px; }
+    .photo-grid,.double-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:25px 14px; }
+    .photo-frame img { height:clamp(260px,58vw,430px); }
   }
-
-  .gallery-intro {
-    margin-bottom: 50px;
-  }
-
-  .gallery-intro h1 {
-    margin: 15px 0;
-    font-size: clamp(45px, 6vw, 65px);
-  }
-
-  .gallery-intro p {
-    max-width: 550px;
-    color: #77736b;
-    line-height: 1.9;
-  }
-
-  .gallery-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 40px 25px;
-  }
-
-  .gallery-item {
-    min-width: 0;
-  }
-
-  .image-wrapper {
-    overflow: hidden;
-  }
-
-  .gallery-item img {
-    width: 100%;
-    height: 340px;
-    object-fit: cover;
-    transition: transform 0.5s ease;
-  }
-
-  .gallery-item:hover img {
-    transform: scale(1.04);
-  }
-
-  .image-info h2 {
-    margin: 16px 0 5px;
-    font-size: 23px;
-  }
-
-  .image-info p {
-    margin: 0;
-    color: #77736b;
-    font-size: 12px;
-  }
-
-  .gallery-bottom {
-    margin-top: 100px;
-    padding: 75px 25px;
-    background: #eae8e0;
-    text-align: center;
-  }
-
-  .gallery-bottom h2 {
-    margin: 15px auto;
-    max-width: 600px;
-    font-size: clamp(30px, 4vw, 45px);
-  }
-
-  .gallery-bottom .button {
-    margin-top: 20px;
-  }
-
-  @media (max-width: 850px) {
-    .gallery-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  @media (max-width: 550px) {
-    .gallery-page {
-      padding: 50px 6%;
-    }
-
-    .gallery-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .gallery-item img {
-      height: 320px;
-    }
-
-    .gallery-bottom {
-      margin-top: 60px;
-    }
+  @media(max-width:560px) {
+    .gallery-intro h1 { letter-spacing:-1.5px; }
+    .intro-meta { gap:18px; flex-wrap:wrap; }
+    .collection-heading { align-items:flex-start; flex-direction:column; gap:12px; }
+    .photo-grid,.double-grid { grid-template-columns:1fr; gap:28px; }
+    .photo-frame img { height:auto; max-height:620px; aspect-ratio:4/5; }
+    .double-intro { text-align:left; }
+    .double-intro > p { margin:0; }
   }
 </style>
