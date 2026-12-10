@@ -11,6 +11,7 @@ const sizePrices = SIZE_SURCHARGES;
     <p class="eyebrow">YOUR SELECTION</p>
     <h1>Your cart</h1>
 
+    <a id="saved-order" class="text-link" href="/checkout/" hidden>Review your saved order</a>
     <div id="empty" class="empty" hidden>
       <p>Your cart is currently empty.</p>
       <a class="text-link" href="/shop/">Continue shopping</a>
@@ -81,6 +82,9 @@ const sizePrices = SIZE_SURCHARGES;
   }
 
   function render() {
+    try {
+      document.querySelector("#saved-order").hidden = !sessionStorage.getItem("studio-pending-order");
+    } catch { /* Cart browsing can continue without tab storage. */ }
     const cart = readCart();
     itemsElement.replaceChildren();
     emptyElement.hidden = cart.length !== 0;
@@ -160,31 +164,33 @@ const sizePrices = SIZE_SURCHARGES;
     checkoutLink.setAttribute("aria-disabled", cart.length === 0 ? "true" : "false");
   }
 
+  window.addEventListener("pageshow", render);
+  window.addEventListener("storage", event => { if (!event.key || event.key === KEY) render(); });
   render();
 </script>
 
 <style>
   .cart-page { max-width: 1100px; margin: 0 auto; padding: 75px 7% 100px; }
-  .cart-page h1 { font-family: "Playfair Display", serif; font-size: clamp(42px, 6vw, 58px); font-weight: 400; margin: 10px 0 35px; }
-  .eyebrow { font-size: 11px; letter-spacing: 3px; color: #777; text-transform: uppercase; }
+  .cart-page h1 { font-family: "Playfair Display", serif; font-size: clamp(2.625rem, 6vw, 3.625rem); font-weight: 400; margin: 10px 0 35px; }
+  .eyebrow { font-size: 0.6875rem; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
   .cart-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(250px, .8fr); gap: 40px; align-items: start; }
-  .cart-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 24px 0; border-bottom: 1px solid #e2dfd7; }
+  .cart-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 24px 0; border-bottom: 1px solid #e2dfd7; }
   .cart-item h2, .summary h2 { font-family: "Playfair Display", serif; font-weight: 400; }
-  .cart-item h2 { font-size: 22px; margin: 0 0 8px; }
-  .muted, .notice { color: #777; font-size: 12px; }
-  .quantity { display: flex; align-items: center; gap: 12px; margin-top: 15px; }
+  .cart-item h2 { font-size: 1.375rem; margin: 0 0 8px; }
+  .muted, .notice { color: var(--muted); font-size: 0.75rem; }
+  .quantity { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 15px; }
   .quantity button, .remove { background: none; border: 1px solid #d8d4ca; padding: 7px 11px; cursor: pointer; }
   .quantity button:disabled { opacity: .4; cursor: not-allowed; }
   .remove { border: 0; text-decoration: underline; }
-  .summary { background: #efeee8; padding: 28px; }
-  .summary h2 { font-size: 27px; margin-top: 0; }
-  .summary-line { display: flex; justify-content: space-between; gap: 15px; margin: 20px 0; font-size: 13px; }
+  .summary { background: var(--panel); padding: 28px; }
+  .summary h2 { font-size: 1.6875rem; margin-top: 0; }
+  .summary-line { display: flex; justify-content: space-between; gap: 15px; margin: 20px 0; font-size: 0.8125rem; }
   .total { border-top: 1px solid #d8d4ca; padding-top: 20px; font-weight: 700; }
-  .checkout-button { display: block; text-align: center; background: #25241f; color: white; padding: 16px; margin-top: 20px; font-size: 12px; }
-  .text-link { display: inline-block; margin-top: 25px; text-decoration: underline; font-size: 12px; }
-  .empty { padding: 35px 0; color: #777; }
+  .checkout-button { display: block; text-align: center; background: #25241f; color: white; padding: 16px; margin-top: 20px; font-size: 0.75rem; }
+  .text-link { display: inline-block; margin-top: 25px; text-decoration: underline; font-size: 0.75rem; }
+  .empty { padding: 35px 0; color: var(--muted); }
   .notice { line-height: 1.7; margin-top: 18px; }
-  .cart-error { color: #9a3030; font-size: 13px; }
+  .cart-error { color: var(--error); font-size: 0.8125rem; }
   @media (max-width: 750px) {
     .cart-page { padding: 50px 6% 75px; }
     .cart-layout { grid-template-columns: 1fr; gap: 30px; }

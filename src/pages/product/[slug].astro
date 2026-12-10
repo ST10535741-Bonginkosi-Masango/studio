@@ -184,7 +184,8 @@ const { product } = Astro.props;
       });
     }
 
-    localStorage.setItem("studio-cart", JSON.stringify(cart));
+    try { localStorage.setItem("studio-cart", JSON.stringify(cart)); }
+    catch { message.textContent = "Your cart could not be saved in this browser."; return; }
 
     message.textContent = "Added to your cart successfully.";
   });
@@ -204,12 +205,12 @@ const { product } = Astro.props;
     flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 40px;
-    color: #77736b;
-    font-size: 12px;
+    color: var(--muted);
+    font-size: 0.75rem;
   }
 
   .breadcrumb a:hover {
-    color: #24231f;
+    color: var(--text);
   }
 
   .artwork {
@@ -235,28 +236,28 @@ const { product } = Astro.props;
   }
 
   .eyebrow {
-    font-size: 10px;
+    font-size: 0.625rem;
     letter-spacing: 3px;
-    color: #77736b;
+    color: var(--muted);
   }
 
   h1 {
     font-family: "Playfair Display", serif;
-    font-size: clamp(42px, 5vw, 65px);
+    font-size: clamp(2.625rem, 5vw, 4.0625rem);
     font-weight: 400;
     line-height: 1.1;
     margin: 22px 0 15px;
   }
 
   .category {
-    color: #77736b;
-    font-size: 13px;
+    color: var(--muted);
+    font-size: 0.8125rem;
   }
 
   .description {
     margin: 35px 0;
-    color: #68665f;
-    font-size: 14px;
+    color: var(--muted);
+    font-size: 0.875rem;
     line-height: 1.9;
   }
 
@@ -266,7 +267,7 @@ const { product } = Astro.props;
   }
 
   .purchase-heading {
-    font-size: 10px;
+    font-size: 0.625rem;
     letter-spacing: 2px;
     margin-bottom: 25px;
   }
@@ -276,11 +277,11 @@ const { product } = Astro.props;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 25px;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .price-container strong {
-    font-size: 22px;
+    font-size: 1.375rem;
     font-weight: 500;
   }
 
@@ -291,7 +292,7 @@ const { product } = Astro.props;
   .field label {
     display: block;
     margin-bottom: 10px;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 
   .field select,
@@ -300,7 +301,7 @@ const { product } = Astro.props;
     padding: 14px;
     background: transparent;
     border: 1px solid #d8d4ca;
-    color: #24231f;
+    color: var(--text);
     font: inherit;
   }
 
@@ -311,28 +312,28 @@ const { product } = Astro.props;
     color: white;
     border: 1px solid #25241f;
     cursor: pointer;
-    font-size: 11px;
+    font-size: 0.6875rem;
     letter-spacing: 1.5px;
     transition: 0.3s ease;
   }
 
   .add-button:hover {
     background: transparent;
-    color: #25241f;
+    color: var(--text);
   }
 
   .message {
     min-height: 20px;
-    color: #68665f;
-    font-size: 12px;
+    color: var(--muted);
+    font-size: 0.75rem;
   }
 
   .purchase-note {
     border-top: 1px solid #e7e4dc;
     margin-top: 25px;
     padding-top: 15px;
-    color: #77736b;
-    font-size: 11px;
+    color: var(--muted);
+    font-size: 0.6875rem;
     line-height: 1.6;
   }
 
@@ -345,7 +346,7 @@ const { product } = Astro.props;
 
   .artwork-footer h2 {
     font-family: "Playfair Display", serif;
-    font-size: 38px;
+    font-size: 2.375rem;
     font-weight: 400;
     margin: 15px 0 25px;
   }
@@ -354,7 +355,7 @@ const { product } = Astro.props;
     display: inline-block;
     padding-bottom: 7px;
     border-bottom: 1px solid #24231f;
-    font-size: 11px;
+    font-size: 0.6875rem;
     letter-spacing: 1px;
   }
 

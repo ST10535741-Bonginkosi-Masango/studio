@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { calculateItems } from "../../lib/catalog.js";
 
 import { env } from "cloudflare:workers";
@@ -15,32 +16,21 @@ function json(data, status = 200) {
   });
 }
 
-function clean(value, max = 200) {
-  return typeof value === "string"
-    ? value.trim().slice(0, max)
-    : "";
-}
-
 function validateCustomer(customer) {
-  if (
-    !customer ||
-    typeof customer !== "object" ||
-    Array.isArray(customer)
-  ) {
+  if (!customer || typeof customer !== "object" || Array.isArray(customer)) {
     return "Customer details are missing.";
   }
-
-  const result = {
-    name: clean(customer.name, 100),
-    email: clean(customer.email, 254).toLowerCase(),
-    phone: clean(customer.phone, 25),
-    address: clean(customer.address, 200),
-    suburb: clean(customer.suburb, 100),
-    city: clean(customer.city, 100),
-    province: clean(customer.province, 100),
-    postalCode: clean(customer.postalCode, 15),
-    notes: clean(customer.notes, 500),
-  };
+  const limits = { name: 100, email: 100, phone: 25, address: 200, suburb: 100,
+    city: 100, province: 100, postalCode: 15, notes: 500 };
+  const result = {};
+  for (const [field, max] of Object.entries(limits)) {
+    const value = customer[field] ?? "";
+    if (typeof value !== "string" || value.trim().length > max) {
+      return `Invalid ${field}: maximum ${max} characters.`;
+    }
+    result[field] = value.trim();
+  }
+  result.email = result.email.toLowerCase();
 
   if (result.name.length < 2) {
     return "Please enter your full name.";
@@ -140,11 +130,16 @@ export async function POST({ request }) {
     const reference = crypto.randomUUID().toUpperCase();
     const { items, total } = calculation;
 
+    const key = request.headers.get("Idempotency-Key");
+    if (key !== null && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key)) {
+      return json({ error: "Invalid checkout key." }, 400);
+    }
+    const digest = key && createHash("sha256").update(JSON.stringify({ customer, items })).digest("hex");
     const statements = [
       database.prepare(`
         INSERT INTO orders (
           id,
-          customer_name,
+          checkout_key, request_digest, customer_name,
           customer_email,
           customer_phone,
           delivery_address,
@@ -159,14 +154,14 @@ export async function POST({ request }) {
           fulfilment_status
         )
         VALUES (
-          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
           'ZAR',
           'pending',
           'awaiting_payment'
         )
       `).bind(
         reference,
-        customer.name,
+        key, digest, customer.name,
         customer.email,
         customer.phone,
         customer.address,
@@ -204,7 +199,22 @@ export async function POST({ request }) {
       );
     }
 
-    await database.batch(statements);
+    try {
+      await database.batch(statements);
+    } catch (error) {
+      // The unique key serializes racing retries; D1 rolls back their entire batch.
+      if (!key) throw error;
+      const existing = await database.prepare(
+        "SELECT id, request_digest, payment_status, fulfilment_status FROM orders WHERE checkout_key = ?"
+      ).bind(key).first();
+      if (!existing) throw error;
+      if (existing.request_digest !== digest) {
+        return json({error: "This checkout already saved different details. Review your saved order.",
+          reference: existing.id}, 409);
+      }
+      return json({success: true, order: {reference: existing.id, total, items, currency: "ZAR",
+        paymentStatus: existing.payment_status, fulfilmentStatus: existing.fulfilment_status}});
+    }
 
     return json({
       success: true,

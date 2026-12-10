@@ -16,7 +16,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <form id="checkout-form">
           <div id="retry-notice" class="retry-notice" hidden>
             <strong>You already have an order awaiting payment.</strong>
-            Your saved order details are shown here. You can retry payment below.
+            If you already submitted payment, check its status before trying again.
+            <a id="saved-status" class="text-link">Check payment status</a>
           </div>
 
           <div id="customer-fields">
@@ -25,12 +26,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             <div class="form-grid">
               <label>
                 Full name
-                <input name="name" required maxlength="100" autocomplete="name" />
+                <input name="name" minlength="2" required maxlength="100" autocomplete="name" />
               </label>
 
               <label>
                 Email address
-                <input name="email" type="email" required maxlength="254" autocomplete="email" />
+                <input name="email" type="email" required maxlength="100" autocomplete="email" />
               </label>
 
               <label>
@@ -256,6 +257,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   function showPendingOrder(order) {
     pendingOrder = true;
+    document.querySelector("#saved-status").href = "/order-confirmation/?reference=" + encodeURIComponent(order.reference);
 
     customerFields.hidden = true;
     retryNotice.hidden = false;
@@ -285,9 +287,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     try {
       const response = await fetch(
         `/api/orders/${encodeURIComponent(reference)}`,
-        { cache: "no-store" }
+        { cache: "no-store", signal: AbortSignal.timeout(15000) }
       );
 
+      if (response.status === 404) {
+        sessionStorage.removeItem(PENDING_KEY);
+        errorElement.textContent = "Your saved order was not found. Please review your cart.";
+        renderCart();
+        return;
+      }
       const order = await response.json();
 
       if (!response.ok) {
@@ -319,16 +327,17 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       showPendingOrder(order);
 
     } catch (error) {
-      errorElement.textContent =
-        `${error.message} You can return to your cart and try again.`;
+      errorElement.textContent = "We could not check your saved order. Reload this page to try again.";
 
-      renderCart();
+      submitButton.disabled = true;
+      submitButton.textContent = "Reload to check your saved order";
     }
   }
 
   async function startPayment(reference) {
     const response = await fetch("/api/payments/create", {
       method: "POST",
+      signal: AbortSignal.timeout(15000),
       headers: {
         "Content-Type": "application/json",
       },
@@ -366,10 +375,28 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     paymentForm.submit();
   }
 
-  await loadPendingOrder();
+  const DRAFT = "studio-checkout-draft";
+  const ATTEMPT = "studio-checkout-attempt";
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT) || "{}");
+    for (const field of form.querySelectorAll("[name]")) {
+      if (typeof draft?.[field.name] === "string") field.value = draft[field.name];
+    }
+  } catch { /* Missing or unavailable tab storage. */ }
+  form.addEventListener("input", () => {
+    if (!pendingOrder) {
+      try { sessionStorage.setItem(DRAFT, JSON.stringify(Object.fromEntries(new FormData(form)))); }
+      catch { errorElement.textContent = "This browser could not save your checkout draft."; }
+    }
+  });
+  window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+  loadPendingOrder().catch(() => {
+    errorElement.textContent = "Enable tab storage and reload to continue checkout.";
+  });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (submitButton.disabled) return;
     errorElement.textContent = "";
 
     submitButton.disabled = true;
@@ -409,9 +436,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           quantity: Number(item.quantity),
         }));
 
+        const key = sessionStorage.getItem(ATTEMPT) || crypto.randomUUID();
+        sessionStorage.setItem(ATTEMPT, key);
         const orderResponse = await fetch("/api/orders", {
           method: "POST",
+          signal: AbortSignal.timeout(15000),
           headers: {
+            "Idempotency-Key": key,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ customer, items }),
@@ -419,6 +450,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         const orderResult = await orderResponse.json();
 
+        if (orderResponse.status === 409 && orderResult.reference) {
+          sessionStorage.setItem(PENDING_KEY, orderResult.reference);
+          sessionStorage.removeItem(ATTEMPT);
+          sessionStorage.removeItem(DRAFT);
+          location.reload();
+          return;
+        }
         if (!orderResponse.ok || !orderResult.success) {
           throw new Error(
             orderResult.error || "Could not create your order."
@@ -428,7 +466,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         reference = orderResult.order.reference;
 
         sessionStorage.setItem(PENDING_KEY, reference);
-        localStorage.removeItem(CART_KEY);
+        sessionStorage.removeItem(ATTEMPT);
+        sessionStorage.removeItem(DRAFT);
+        form.reset();
+        if (orderResult.order.paymentStatus !== "pending") {
+          location.assign("/order-confirmation/?reference=" + encodeURIComponent(reference));
+          return;
+        }
+        showPendingOrder(orderResult.order);
+        submitButton.disabled = true;
+        if (JSON.stringify(getCart()) === JSON.stringify(cart)) localStorage.removeItem(CART_KEY);
       }
 
       await startPayment(reference);
@@ -448,8 +495,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 <style>
   .delivery-note {
     margin: 18px 0;
-    color: #777;
-    font-size: 12px;
+    color: var(--muted);
+    font-size: 0.75rem;
     line-height: 1.7;
   }
 
@@ -465,21 +512,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   .eyebrow {
-    font-size: 11px;
+    font-size: 0.6875rem;
     letter-spacing: 2px;
     text-transform: uppercase;
-    color: #888;
+    color: var(--muted);
   }
 
   .checkout-heading h1 {
     font-family: "Playfair Display", serif;
-    font-size: clamp(38px, 6vw, 64px);
+    font-size: clamp(2.375rem, 6vw, 4rem);
     font-weight: 400;
     margin: 15px 0;
   }
 
   .checkout-heading > p:last-child {
-    color: #777;
+    color: var(--muted);
     line-height: 1.8;
   }
 
@@ -492,7 +539,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   .checkout-page h2 {
     font-family: "Playfair Display", serif;
-    font-size: 26px;
+    font-size: 1.625rem;
     font-weight: 400;
     margin: 0 0 28px;
   }
@@ -507,8 +554,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     display: flex;
     flex-direction: column;
     gap: 9px;
-    font-size: 13px;
-    color: #555;
+    font-size: 0.8125rem;
+    color: var(--muted);
   }
 
   .checkout-page input,
@@ -519,7 +566,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     padding: 14px;
     border: 1px solid #dedbd5;
     background: transparent;
-    color: #292824;
+    color: var(--text);
     font: inherit;
     border-radius: 0;
   }
@@ -532,9 +579,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .retry-notice {
     margin: 28px 0;
     padding: 18px;
-    background: #f1eee8;
-    color: #625c52;
-    font-size: 13px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 0.8125rem;
     line-height: 1.7;
   }
 
@@ -542,7 +589,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .retry-notice strong {
     display: block;
     margin-bottom: 5px;
-    color: #292824;
+    color: var(--text);
   }
 
   .checkout-page button {
@@ -561,13 +608,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   #checkout-error {
-    color: #a32929;
-    font-size: 13px;
+    color: var(--error);
+    font-size: 0.8125rem;
   }
 
   .order-summary {
     padding: 28px;
-    background: #f5f3ef;
+    background: var(--panel);
   }
 
   .summary-item {
@@ -576,11 +623,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     gap: 15px;
     padding: 18px 0;
     border-bottom: 1px solid #dedbd5;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .summary-item p {
-    color: #888;
+    color: var(--muted);
     margin: 7px 0 0;
   }
 
@@ -591,8 +638,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   .order-summary > a {
-    color: #555;
-    font-size: 13px;
+    color: var(--muted);
+    font-size: 0.8125rem;
   }
 
   @media (max-width: 750px) {
